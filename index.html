@@ -1,0 +1,2575 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="night">
+<head>
+<meta charset="utf-8">
+<!-- viewport-fit=cover：讓畫面延伸到瀏海／圓角區域，搭配 CSS 的 env(safe-area-inset-*) -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>成語接龍</title>
+<meta name="description" content="成語接龍填字遊戲：每日挑戰、闖關、限時與無盡模式，可離線遊玩。">
+
+<!-- PWA：主題色、安裝設定 -->
+<meta name="theme-color" content="#0B1530">
+<link rel="manifest" href="./manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="成語接龍">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./icons/icon-192.png">
+
+<!-- 字體：兩個獨立載入，任一失敗都會自動退回系統宋體／楷體 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
+
+<style>
+/* ═══════════════════════════════════════════════════════════
+   成語接龍 — 樣式表
+   設計語彙：月下櫻．金箔田字格
+   夜靛天幕 + 瓷白字磚 + 金箔格線 + 櫻粉絲線（接龍連線）
+   主題以 CSS 變數切換：[data-theme="night"] 月夜（預設）／[data-theme="day"] 雨過天青
+   ═══════════════════════════════════════════════════════════ */
+:root{
+  --bg0:#0B1530; --bg1:#13264A; --bg2:#20395F;
+  --fg:#F3EEDD; --mute:#B9C6DD;
+  --gold:#DDB66E; --gold-deep:#B88A3E; --gold-line:rgba(221,182,110,.55);
+  --sakura:#F2A9BD; --sakura-deep:#B83A5E;
+  --card:#F6F2E7; --ink:#1A2236;
+  --bar:rgba(11,21,48,.94); --bank0:rgba(14,26,52,.88); --bank1:rgba(9,17,38,.97);
+  --paper0:#182B50; --paper1:#101D3A; --veil:rgba(8,14,32,.8);
+  --empty:rgba(246,242,231,.07); --emptyline:rgba(221,182,110,.7);
+  --title0:#FFF3D2; --title1:#E4BE76; --title2:#B88A3E;
+  --surface:rgba(255,255,255,.05); --surface-line:rgba(221,182,110,.28);
+  --hill1:rgba(10,20,48,.55); --hill2:rgba(11,23,51,.8);
+  --btnfg:#2B1D08;
+  --serif:"Noto Serif TC","Source Han Serif TC","Noto Serif CJK TC","Songti TC","PMingLiU","MingLiU",serif;
+  --kai:"LXGW WenKai TC","Kaiti TC","BiauKai","DFKai-SB","KaiTi",var(--serif);
+
+  --gap:8px;
+  --cell:min(92px, calc((100vw - 48px - 3 * var(--gap)) / 4));   /* 田字格邊長：手機約 79px，字約 58px */
+  --tile:clamp(50px, 13.6vw, 62px);                              /* 底部字庫方塊 */
+  --bankH:0px;
+  --tabH:64px;
+}
+:root[data-theme="day"]{
+  --bg0:#DCE9EC; --bg1:#E9F1EF; --bg2:#F5F1E6;
+  --fg:#1A2236; --mute:#52627F;
+  --gold:#8F6417; --gold-deep:#8F6417; --gold-line:rgba(143,100,23,.5);
+  --sakura:#D2587A; --sakura-deep:#B83A5E;
+  --card:#FFFDF6; --ink:#1A2236;
+  --bar:rgba(233,241,239,.94); --bank0:rgba(245,241,230,.92); --bank1:rgba(250,246,236,.98);
+  --paper0:#FFFDF6; --paper1:#F3EEDF; --veil:rgba(26,34,54,.45);
+  --empty:rgba(26,34,54,.05); --emptyline:rgba(143,100,23,.6);
+  --title0:#B8872F; --title1:#8F6417; --title2:#6B4510;
+  --surface:rgba(26,34,54,.04); --surface-line:rgba(143,100,23,.3);
+  --hill1:rgba(110,150,155,.18); --hill2:rgba(80,120,135,.24);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+html,body{margin:0;min-height:100%}
+body{font-family:var(--serif);color:var(--fg);background:var(--bg0);overflow-x:hidden;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sakura);outline-offset:3px}
+.hidden{display:none !important}
+.ic{display:block;flex:none}
+[data-ic]{display:inline-flex;align-items:center;justify-content:center}
+/* 日間主題下，iOS 狀態列（black-translucent）仍是白字，故在安全區頂端鋪一條夜色 */
+:root[data-theme="day"] body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#0B1530;z-index:100}
+
+/* ───────── 夜空背景 ───────── */
+.sky{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+  background:radial-gradient(120% 70% at 85% -10%,rgba(255,240,200,.12),transparent 60%),
+             radial-gradient(90% 60% at 8% 110%,rgba(242,169,189,.16),transparent 62%),
+             linear-gradient(180deg,var(--bg0) 0%,var(--bg1) 58%,var(--bg2) 100%)}
+.sky::before{content:"";position:absolute;inset:0;
+  background-image:
+    radial-gradient(1.4px 1.4px at 9% 12%,rgba(255,255,255,.85),transparent 60%),
+    radial-gradient(1px 1px at 22% 30%,rgba(255,255,255,.6),transparent 60%),
+    radial-gradient(1.2px 1.2px at 37% 8%,rgba(255,255,255,.7),transparent 60%),
+    radial-gradient(1px 1px at 48% 22%,rgba(255,255,255,.5),transparent 60%),
+    radial-gradient(1.4px 1.4px at 63% 14%,rgba(255,255,255,.75),transparent 60%),
+    radial-gradient(1px 1px at 74% 36%,rgba(255,255,255,.5),transparent 60%),
+    radial-gradient(1.2px 1.2px at 91% 27%,rgba(255,255,255,.65),transparent 60%),
+    radial-gradient(1px 1px at 15% 52%,rgba(255,255,255,.4),transparent 60%),
+    radial-gradient(1px 1px at 84% 58%,rgba(255,255,255,.4),transparent 60%)}
+:root[data-theme="day"] .sky::before{display:none}
+.sky::after{content:"";position:absolute;inset:0;opacity:.5;mix-blend-mode:soft-light;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+:root[data-theme="day"] .sky::after{opacity:.22}
+.moon{position:absolute;top:calc(4.5vh + env(safe-area-inset-top));right:6vw;width:66px;height:66px;border-radius:50%;transition:opacity .4s;
+  background:radial-gradient(circle at 36% 32%,#FFFBEA,#F1E2B4 62%,#DCC98D);
+  box-shadow:0 0 70px 22px rgba(250,232,180,.2),0 0 14px 2px rgba(255,248,220,.5);opacity:.92}
+:root[data-theme="day"] .moon{background:radial-gradient(circle at 36% 32%,#FFFFFF,#F7E7B8 70%);box-shadow:0 0 60px 20px rgba(255,236,180,.55);opacity:.8}
+body[data-view="game"] .moon{opacity:.16}
+.hills{position:absolute;left:0;right:0;bottom:0;width:100%;height:30vh;min-height:150px}
+.hills .h1{fill:var(--hill1)} .hills .h2{fill:var(--hill2)}
+.petals{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.petal{position:absolute;top:-30px;width:var(--s);height:calc(var(--s)*.8);opacity:.5;
+  background:linear-gradient(135deg,#FBD3DD,#EFA0B6);border-radius:150% 0 150% 0;
+  animation:fall var(--d) linear var(--dl) infinite;will-change:transform}
+@keyframes fall{
+  0%{transform:translate3d(0,-6vh,0) rotate(0deg)}
+  25%{transform:translate3d(var(--x),28vh,0) rotate(110deg)}
+  50%{transform:translate3d(calc(var(--x) * -.6),56vh,0) rotate(230deg)}
+  75%{transform:translate3d(var(--x),84vh,0) rotate(330deg)}
+  100%{transform:translate3d(calc(var(--x) * -.4),114vh,0) rotate(430deg)}}
+
+/* ───────── 版面骨架 ───────── */
+.view{position:relative;z-index:2;width:100%;max-width:560px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.page{padding:calc(18px + env(safe-area-inset-top)) 20px calc(var(--tabH) + 28px + env(safe-area-inset-bottom))}
+.h-title{margin:0;font:700 30px/1.2 var(--kai);letter-spacing:.14em;color:var(--gold)}
+.h-sub{margin:6px 0 18px;font:400 16px/1.6 var(--kai);color:var(--mute)}
+.topline{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.topline .h-title{flex:1}
+
+/* 圖示按鈕（Lucide 風，1.8px 線條） */
+.iconbtn{width:46px;height:46px;border-radius:50%;border:1.5px solid var(--gold-line);background:transparent;display:grid;place-items:center;color:var(--fg);cursor:pointer;touch-action:manipulation}
+.iconbtn:active{transform:translateY(1px)}
+
+/* ───────── 首頁 ───────── */
+.hero{position:relative;display:flex;align-items:flex-start;justify-content:center;gap:16px;padding:4px 0 10px}
+.hero::before{content:"";position:absolute;left:50%;top:50%;width:min(80vw,340px);aspect-ratio:1;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(250,232,180,.15),transparent 66%);z-index:-1}
+.vtitle{margin:0;writing-mode:vertical-rl;font:700 clamp(54px,16vw,76px)/1.1 var(--kai);letter-spacing:.06em;
+  background:linear-gradient(180deg,var(--title0) 0%,var(--title1) 55%,var(--title2) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 6px 18px rgba(221,182,110,.25))}
+.vsub{margin:8px 0 0;writing-mode:vertical-rl;font:400 18px/1.7 var(--kai);letter-spacing:.34em;color:var(--mute)}
+.vsub span{display:block}
+.vsub span+span{margin-right:.5em}
+.hero-tools{position:absolute;right:0;top:4px;display:flex;flex-direction:column;gap:10px}
+
+.daily{position:relative;display:block;width:100%;text-align:left;margin-top:10px;padding:18px 18px 16px;border-radius:22px;border:1.5px solid var(--gold-line);cursor:pointer;
+  background:linear-gradient(160deg,rgba(221,182,110,.2),rgba(242,169,189,.1) 70%);box-shadow:0 18px 30px -22px rgba(0,0,0,.8);touch-action:manipulation}
+:root[data-theme="day"] .daily{background:linear-gradient(160deg,rgba(143,100,23,.12),rgba(210,88,122,.07) 70%)}
+.daily:active{transform:translateY(1px)}
+.daily .d-top{display:flex;align-items:center;gap:8px;font:600 16px var(--kai);color:var(--mute)}
+.daily .d-top .streak{margin-left:auto;display:flex;align-items:center;gap:4px;color:var(--gold);font:700 17px var(--serif)}
+.daily .d-name{margin:8px 0 2px;font:700 30px/1.2 var(--kai);letter-spacing:.14em}
+.daily .d-desc{margin:0;font:400 16px/1.55 var(--kai);color:var(--mute)}
+.daily .d-go{margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 22px;border-radius:999px;border:0;
+  font:700 19px var(--kai);letter-spacing:.14em;color:var(--btnfg);background:linear-gradient(180deg,#F6DDA5,#D3A552);
+  box-shadow:0 10px 24px -12px rgba(221,182,110,.8),inset 0 1px 0 rgba(255,255,255,.55)}
+.pill.done{background:transparent;color:var(--gold);border:1.5px solid var(--gold-line);box-shadow:none}
+.stars{display:inline-flex;gap:3px;color:var(--gold)}
+.stars .st{color:var(--surface-line);opacity:.9}
+.stars .st.on{color:var(--gold);opacity:1}
+.stars .st.on svg{fill:currentColor}
+.stars .st svg{stroke:currentColor}
+
+.modes{display:grid;gap:10px;margin-top:14px}
+.mode{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 16px;border-radius:18px;border:1.5px solid var(--surface-line);background:var(--surface);cursor:pointer;touch-action:manipulation}
+.mode:active{transform:translateY(1px)}
+.mode .m-ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;color:var(--gold);border:1.5px solid var(--gold-line)}
+.mode .m-body{flex:1;min-width:0}
+.mode .m-name{font:700 22px/1.3 var(--kai);letter-spacing:.12em}
+.mode .m-desc{font:400 15px/1.5 var(--kai);color:var(--mute)}
+.mode .m-best{font:700 16px var(--serif);color:var(--gold);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mode .m-best small{display:block;font:400 13px var(--kai);color:var(--mute)}
+
+/* ───────── 底部分頁列 ───────── */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:12;display:flex;justify-content:center;
+  padding:0 0 env(safe-area-inset-bottom);background:var(--bank1);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--gold-line)}
+.tabbar .in{width:100%;max-width:560px;display:grid;grid-template-columns:repeat(3,1fr)}
+.tab{height:var(--tabH);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:var(--mute);font:600 14px var(--kai);letter-spacing:.14em;cursor:pointer;touch-action:manipulation}
+.tab[aria-current="page"]{color:var(--gold)}
+
+/* ───────── 關卡地圖 ───────── */
+.tier{margin:20px 0 10px;display:flex;align-items:baseline;gap:10px}
+.tier b{font:700 21px var(--kai);letter-spacing:.12em;color:var(--gold)}
+.tier span{font:400 14px var(--kai);color:var(--mute)}
+.lvgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.lv-btn{position:relative;aspect-ratio:1/1.12;border-radius:14px;border:1.5px solid var(--surface-line);background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:700 22px var(--serif);cursor:pointer;touch-action:manipulation;font-variant-numeric:tabular-nums}
+.lv-btn .stars{gap:1px}
+.lv-btn .stars svg{width:12px;height:12px}
+.lv-btn.cur{border-color:var(--sakura);box-shadow:0 0 0 3px rgba(242,169,189,.22),0 0 20px rgba(242,169,189,.3)}
+.lv-btn.clear{border-color:var(--gold-line)}
+.lv-btn:disabled{opacity:.38;cursor:default}
+.lv-btn .lock{color:var(--mute)}
+
+/* ───────── 圖鑑 ───────── */
+.ringrow{display:flex;align-items:center;gap:18px;margin-bottom:14px}
+.ring{position:relative;width:92px;height:92px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .bg{stroke:var(--surface-line)} .ring .fg{stroke:var(--gold);transition:stroke-dashoffset .8s}
+.ring .num{position:absolute;inset:0;display:grid;place-items:center;font:700 22px var(--serif);font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:8px;margin:6px 0 12px}
+.chipbtn{min-height:42px;padding:0 16px;border-radius:999px;border:1.5px solid var(--surface-line);background:transparent;font:600 16px var(--kai);color:var(--mute);cursor:pointer;touch-action:manipulation}
+.chipbtn[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
+.codex{display:grid;gap:10px}
+.cx{padding:12px 16px;border-radius:16px;border:1.5px solid var(--surface-line);background:var(--surface)}
+.cx .w{font:700 28px/1.3 var(--serif);letter-spacing:.14em}
+.cx .m{margin-top:2px;font:400 16px/1.6 var(--kai);color:var(--mute)}
+.cx.lock .w{color:var(--mute);opacity:.55}
+.empty-note{padding:26px 8px;text-align:center;font:400 17px/1.7 var(--kai);color:var(--mute)}
+
+/* ───────── 我的 ───────── */
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:10px}
+.stat{padding:12px 14px;border-radius:16px;border:1.5px solid var(--surface-line);background:var(--surface)}
+.stat b{display:block;font:700 26px/1.2 var(--serif);color:var(--gold);font-variant-numeric:tabular-nums}
+.stat span{font:400 15px var(--kai);color:var(--mute)}
+.sect{margin:22px 0 10px;font:700 20px var(--kai);letter-spacing:.14em}
+.ach{display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:8px;border-radius:16px;border:1.5px solid var(--surface-line);background:var(--surface)}
+.ach .a-ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;border:1.5px solid var(--gold-line);color:var(--gold)}
+.ach .a-t{font:700 18px var(--kai);letter-spacing:.08em}
+.ach .a-d{font:400 14px/1.5 var(--kai);color:var(--mute)}
+.ach.off{opacity:.5} .ach.off .a-ic{color:var(--mute);border-color:var(--surface-line)}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:8px 4px;border-bottom:1px solid var(--surface-line);font:600 18px var(--kai);letter-spacing:.06em}
+.set small{display:block;font:400 14px/1.4 var(--kai);color:var(--mute);letter-spacing:0}
+.sw{position:relative;width:54px;height:32px;flex:none;border-radius:999px;border:1.5px solid var(--gold-line);background:transparent;cursor:pointer;touch-action:manipulation}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:23px;height:23px;border-radius:50%;background:var(--mute);transition:transform .2s,background .2s}
+.sw[aria-checked="true"]{background:rgba(221,182,110,.25);border-color:var(--gold)}
+.sw[aria-checked="true"]::after{transform:translateX(22px);background:var(--gold)}
+.seg{display:flex;border:1.5px solid var(--gold-line);border-radius:999px;overflow:hidden}
+.seg button{min-height:40px;padding:0 13px;border:0;background:transparent;font:600 15px var(--kai);color:var(--mute);cursor:pointer;touch-action:manipulation}
+.seg button[aria-pressed="true"]{background:var(--gold);color:var(--btnfg)}
+.linkbtn{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--gold-line);background:transparent;font:600 16px var(--kai);color:var(--gold);cursor:pointer;touch-action:manipulation}
+.linkbtn.danger{color:#E0728A;border-color:rgba(224,114,138,.5)}
+.ver{margin:18px 0 0;text-align:center;font:400 14px/1.7 var(--kai);color:var(--mute)}
+
+/* ───────── 遊戲畫面 ───────── */
+.bar{position:sticky;top:0;z-index:6;display:grid;grid-template-columns:96px 1fr 96px;align-items:center;gap:8px;
+  padding:calc(8px + env(safe-area-inset-top)) 14px 10px;background:linear-gradient(180deg,var(--bar),color-mix(in srgb,var(--bar) 65%,transparent));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.back{justify-self:start;display:flex;align-items:center;gap:2px;min-height:44px;padding:0 14px 0 8px;border-radius:999px;border:1.5px solid var(--gold-line);background:transparent;font:600 16px var(--serif);touch-action:manipulation}
+.lv{text-align:center;line-height:1.2}
+.lv b{display:block;font:700 23px var(--kai);letter-spacing:.1em;color:var(--gold)}
+.lv span{font:400 14px var(--kai);color:var(--mute)}
+.meta{justify-self:end;text-align:right;font:600 18px/1.35 var(--serif);font-variant-numeric:tabular-nums}
+.meta small{display:block;font:400 14px var(--serif);color:var(--mute)}
+.meta.warn{color:#E0728A}
+.hearts{display:inline-flex;gap:3px;color:var(--sakura)}
+.hearts .h.on svg{fill:currentColor}
+.hearts .h.off{opacity:.3}
+
+.board{flex:1;display:flex;flex-direction:column;align-items:center;padding:12px 16px 28px}
+.group{width:calc(4 * var(--cell) + 3 * var(--gap))}
+.row{display:grid;grid-template-columns:repeat(4,var(--cell));gap:var(--gap);perspective:700px}
+.clue{margin:11px 2px 0;text-align:center;font:400 15px/1.55 var(--kai);color:var(--mute)}
+.link{position:relative;width:calc(4 * var(--cell) + 3 * var(--gap));height:36px;margin:3px 0 5px;filter:drop-shadow(0 0 7px rgba(242,169,189,.5))}
+.link svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;animation:thread .9s cubic-bezier(.3,.7,.2,1) both;animation-delay:calc(var(--k) * .22s + .1s)}
+.link path{fill:none;stroke:var(--sakura);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:1 6;vector-effect:non-scaling-stroke}
+.bead{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 30%,#FFE6EC,var(--sakura) 58%,#D9738F);border:1.5px solid var(--gold);
+  font:700 14px/1 var(--kai);color:#4A1226;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+@keyframes thread{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(-20px -20px -20px -20px)}}
+
+/* 田字格 */
+.cell{position:relative;appearance:none;-webkit-appearance:none;margin:0;padding:0;width:var(--cell);height:var(--cell);display:grid;place-items:center;
+  font-family:var(--serif);font-weight:700;font-size:calc(var(--cell) * .74);line-height:1;color:var(--ink);background:var(--card);
+  border:2px solid var(--gold);border-radius:10px;
+  box-shadow:0 12px 20px -12px rgba(0,0,0,.7),inset 0 0 0 3px rgba(255,255,255,.55),0 0 0 1px rgba(11,21,48,.3);
+  user-select:none;-webkit-user-select:none;touch-action:manipulation;
+  scroll-margin-top:96px;scroll-margin-bottom:calc(var(--bankH) + 28px)}
+.cell::before{content:"";position:absolute;inset:0;border-radius:8px;pointer-events:none;--l:rgba(184,138,62,.38);
+  background:linear-gradient(var(--l),var(--l)) 50% 0/1.5px 100% no-repeat,linear-gradient(var(--l),var(--l)) 0 50%/100% 1.5px no-repeat}
+.cell .ch{position:relative;z-index:1;display:block;line-height:1}
+button.cell{cursor:pointer}
+.cell.junction{background:#F8EBEE}
+:root[data-theme="day"] .cell.junction{background:#FBEDF1}
+.cell.empty{background:var(--empty);border-style:dashed;border-color:var(--emptyline);box-shadow:inset 0 0 18px rgba(0,0,0,.18)}
+.cell.empty::before{--l:rgba(221,182,110,.26)}
+.cell.empty.junction{background:rgba(242,169,189,.1)}
+.cell.sel{border-style:solid;border-color:var(--sakura);background:rgba(242,169,189,.17);box-shadow:0 0 0 4px rgba(242,169,189,.22),0 0 26px rgba(242,169,189,.45);animation:breathe 1.8s ease-in-out infinite}
+.cell.filled{color:var(--sakura-deep);background:#FCF0F3;border-style:solid}
+.cell.hinted{color:#8A5A12;background:#FBF1D6;border-color:var(--gold-deep)}
+.cell.wrong{color:#8E1B36;background:#F6D4DB;border-color:#D9455F;animation:shake .5s}
+.cell.win{color:var(--ink);background:#FBF3DC;border-color:var(--gold);animation:flip .8s both;animation-delay:calc(var(--i) * 30ms)}
+.cell.pop .ch{animation:pop .3s}
+@keyframes breathe{0%,100%{box-shadow:0 0 0 4px rgba(242,169,189,.18),0 0 18px rgba(242,169,189,.35)}50%{box-shadow:0 0 0 6px rgba(242,169,189,.28),0 0 32px rgba(242,169,189,.62)}}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.14)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+
+/* 字庫（底部托盤） */
+.bank{position:sticky;bottom:0;z-index:6;margin-top:auto;padding:14px 14px calc(14px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,var(--bank0),var(--bank1));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-top:1px solid var(--gold-line);border-radius:26px 26px 0 0;box-shadow:0 -16px 40px -18px rgba(0,0,0,.6)}
+.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 9px;max-height:34vh;overflow:auto;padding:2px 2px 7px}
+.tile{width:var(--tile);height:var(--tile);padding:0;border:0;border-radius:12px;font-family:var(--serif);font-weight:700;font-size:calc(var(--tile) * .62);line-height:1;color:var(--ink);
+  background:linear-gradient(165deg,#FFFDF5,#EDE5CE);box-shadow:0 4px 0 #BFB290,0 10px 14px -6px rgba(0,0,0,.6),inset 0 0 0 1.5px rgba(255,255,255,.75);
+  transition:transform .08s,box-shadow .08s;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.tile:active{transform:translateY(3px);box-shadow:0 1px 0 #BFB290,0 4px 8px -4px rgba(0,0,0,.6),inset 0 0 0 1.5px rgba(255,255,255,.75)}
+.tile.used{background:transparent;color:transparent;box-shadow:none;border:1.5px dashed var(--surface-line);pointer-events:none}
+.actions{display:flex;gap:10px;margin-top:10px}
+.act{flex:1;min-height:50px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:25px;border:1.5px solid var(--gold-line);background:transparent;font:700 18px var(--kai);letter-spacing:.1em;color:var(--fg);touch-action:manipulation}
+.act small{font-size:15px;opacity:.85}
+.act.primary{flex:1.4;border:0;color:var(--btnfg);background:linear-gradient(180deg,#F6DDA5,#D3A552);box-shadow:0 8px 18px -8px rgba(221,182,110,.7)}
+.act:disabled{opacity:.38}
+.act:active:not(:disabled){transform:translateY(1px)}
+
+/* ───────── 浮層 ───────── */
+.veil,.modal{position:fixed;inset:0;display:grid;place-items:center;background:var(--veil);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.veil{z-index:30}
+.modal{z-index:20;padding:16px}
+.veil-card{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:320px;padding:24px;text-align:center}
+.veil-card p{margin:0;font:400 18px/1.7 var(--kai);white-space:pre-line}
+.paper{position:relative;width:min(100%,440px);max-height:88vh;max-height:88dvh;overflow:auto;padding:24px 22px 22px;background:linear-gradient(180deg,var(--paper0),var(--paper1));
+  border:1.5px solid var(--gold-line);border-radius:22px;box-shadow:0 30px 60px -20px rgba(0,0,0,.6)}
+.paper .x{position:absolute;top:10px;right:10px}
+.m-title{margin:0;font:700 32px var(--kai);letter-spacing:.2em;color:var(--gold);text-align:center}
+.m-sub{margin:4px 0 0;text-align:center;font:400 16px var(--kai);color:var(--mute)}
+.m-stars{display:flex;justify-content:center;margin:12px 0 4px;gap:10px}
+.m-stars .st{color:var(--surface-line)}
+.m-stars .st.on{color:var(--gold);animation:starin .6s both;animation-delay:calc(var(--k) * .22s + .15s)}
+.m-stars .st.on svg{fill:currentColor}
+@keyframes starin{0%{transform:scale(.3) rotate(-30deg);opacity:0}70%{transform:scale(1.25) rotate(6deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+.m-list{display:grid;gap:10px;margin:16px 0 8px}
+.m-item{padding-bottom:10px;border-bottom:1px solid var(--surface-line)}
+.m-word{font:700 28px/1.25 var(--serif);letter-spacing:.14em}
+.m-mean{margin-top:2px;font:400 16px/1.6 var(--kai);color:var(--mute)}
+.new{display:inline-block;margin-left:8px;padding:0 8px;border-radius:999px;font:600 13px/20px var(--kai);letter-spacing:.06em;background:var(--sakura);color:#4A1226;vertical-align:middle}
+.m-score{display:grid;grid-template-columns:1fr auto;gap:5px 0;margin:10px 2px 16px;font:400 16px var(--serif);color:var(--mute);font-variant-numeric:tabular-nums}
+.m-score span:nth-child(even){padding-left:14px}
+.m-score .total{color:var(--gold);font:700 21px var(--serif);padding-top:6px;border-top:1px solid var(--gold-line)}
+.m-btns{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:6px}
+.btn{width:min(100%,320px);min-height:54px;border-radius:27px;border:1.5px solid var(--gold-line);background:transparent;font:700 21px var(--kai);letter-spacing:.2em;color:var(--fg);touch-action:manipulation}
+.btn.primary{border:0;color:var(--btnfg);background:linear-gradient(180deg,#F6DDA5,#D3A552);box-shadow:0 10px 24px -10px rgba(221,182,110,.7),inset 0 1px 0 rgba(255,255,255,.55)}
+.btn.small{min-height:46px;font-size:18px;letter-spacing:.12em}
+.btn:active{transform:translateY(1px)}
+.how{margin:14px 0;padding-left:0;list-style:none;display:grid;gap:10px;counter-reset:s}
+.how li{font:400 17px/1.7 var(--kai);padding-left:34px;position:relative}
+.how li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:3px;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--gold);color:var(--gold);display:grid;place-items:center;font:700 14px/1 var(--serif)}
+.demo{--cell:52px;--gap:6px;display:flex;justify-content:center;margin:10px 0}
+.demo .link{height:30px}
+.steps{margin:6px 0 0;padding-left:20px;font:400 16px/1.8 var(--kai);color:var(--mute)}
+
+.toast{position:fixed;left:50%;bottom:calc(var(--bankH) + 16px);z-index:40;width:max-content;max-width:90vw;padding:10px 18px;border-radius:999px;text-align:center;
+  background:rgba(243,238,221,.97);color:#1A2236;font:600 17px/1.4 var(--serif);box-shadow:0 12px 26px -8px rgba(0,0,0,.55);
+  opacity:0;transform:translate(-50%,8px);pointer-events:none;transition:opacity .2s,transform .2s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+body:not([data-view="game"]) .toast{bottom:calc(var(--tabH) + 16px + env(safe-area-inset-bottom))}
+
+/* 新版本提示列 */
+.update{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:60;max-width:92vw;display:flex;align-items:center;gap:8px;
+  min-height:48px;padding:0 18px;border-radius:999px;border:0;background:linear-gradient(180deg,#F6DDA5,#D3A552);color:var(--btnfg);font:700 17px var(--kai);letter-spacing:.06em;
+  box-shadow:0 14px 30px -10px rgba(0,0,0,.6);cursor:pointer;touch-action:manipulation}
+
+.spark{position:fixed;z-index:50;width:13px;height:10px;pointer-events:none;border-radius:150% 0 150% 0;background:linear-gradient(135deg,#FBD3DD,#EFA0B6)}
+.spark.gold{width:7px;height:7px;border-radius:50%;background:#F6DDA5;box-shadow:0 0 8px #F6DDA5}
+
+/* 桌面：兩側留白、置中成手機比例的遊戲卡 */
+@media (min-width:700px){
+  .page{padding-top:40px}
+  .tabbar .in{max-width:560px}
+}
+@media (max-height:640px){ .vtitle{font-size:clamp(44px,13vw,60px)} }
+@media (prefers-reduced-motion:reduce){
+  .petals{display:none}
+  *{animation-duration:.01ms !important;animation-iteration-count:1 !important;animation-delay:0s !important;transition-duration:.01ms !important}
+}
+
+/* ───────── 補充：遊戲中隱藏分頁列、開場畫面、首頁工具列位置 ───────── */
+body[data-view="game"] .tabbar{display:none}
+.hero-tools{left:0;right:auto}
+.splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:linear-gradient(180deg,#0B1530,#13264A);transition:opacity .5s}
+.splash.out{opacity:0;pointer-events:none}
+.splash .vtitle{font-size:72px;background:linear-gradient(180deg,#FFF3D2,#E4BE76 55%,#B88A3E);-webkit-background-clip:text;background-clip:text;color:transparent}
+.paper a.btn{color:var(--fg)}
+.cx.lock .m{font-size:14px}
+
+/* ───────── 補充：細節修正 ───────── */
+body:not([data-view="home"]) .moon{opacity:.14}                         /* 非首頁時月亮淡化，避免壓到標題文字 */
+.act{white-space:nowrap}
+.update{width:max-content;white-space:nowrap}                            /* 新版本提示不換行 */
+body.modal-open .toast{bottom:auto;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-8px)}
+body.modal-open .toast.show{transform:translate(-50%,0)}                 /* 對話框開啟時，提示改顯示在最上方，不蓋住按鈕 */
+
+/* ═════════ AI 對戰 ═════════ */
+body[data-view="vs"] .tabbar{display:none}
+body[data-view="vs"] .moon{opacity:.14}
+#v-vs{position:fixed;left:0;right:0;top:var(--vvtop,0px);height:var(--vvh,100dvh);min-height:0;overflow:hidden}
+#v-vs .bar{position:relative;flex:none}
+.vsscore{flex:none;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:2px 16px 6px}
+.vsvs{font:700 16px var(--kai);color:var(--mute)}
+.pill2{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:0 14px;border-radius:16px;border:1.5px solid var(--surface-line);background:var(--surface);transition:border-color .2s,box-shadow .2s}
+.pill2 .who{display:flex;flex-direction:column;line-height:1.2}
+.pill2 .who b{font:700 17px var(--kai);letter-spacing:.06em}
+.pill2 .who small{font:400 12px var(--kai);color:var(--mute)}
+.pill2 .sc{font:700 28px var(--serif);font-variant-numeric:tabular-nums}
+.pill2.you .sc{color:var(--sakura)} .pill2.ai .sc{color:#7FA6D6}
+:root[data-theme="day"] .pill2.you .sc{color:var(--sakura-deep)} :root[data-theme="day"] .pill2.ai .sc{color:#2F5D8C}
+.pill2.on{border-color:var(--gold);box-shadow:0 0 0 3px rgba(221,182,110,.2),0 0 18px rgba(221,182,110,.3)}
+.vsarea{flex:1;min-height:0;display:grid;place-items:center;padding:4px 12px}
+.vsboard{--vn:7;--vsize:300px;width:var(--vsize);height:var(--vsize);display:grid;grid-template-columns:repeat(var(--vn),1fr);grid-template-rows:repeat(var(--vn),1fr);gap:4px;padding:7px;border-radius:18px;
+  background:linear-gradient(160deg,rgba(221,182,110,.16),rgba(242,169,189,.08));border:1.5px solid var(--gold-line);box-shadow:0 20px 40px -24px rgba(0,0,0,.8)}
+.vsboard.bad{border-color:#D9455F;animation:shake .5s}
+.vc{position:relative;display:grid;place-items:center;border-radius:8px;border:1.5px solid var(--surface-line);background:var(--empty);
+  font-family:var(--serif);font-weight:700;font-size:calc(var(--vsize) / var(--vn) * .6);line-height:1;color:var(--ink);user-select:none;-webkit-user-select:none}
+.vc .ch{display:block;line-height:1}
+.vc .dm{position:absolute;top:1px;left:2px;color:var(--sakura-deep);line-height:0;pointer-events:none}
+.vc .dm svg{width:calc(var(--vsize) / var(--vn) * .3);height:calc(var(--vsize) / var(--vn) * .3)}
+.vc.fl{background:var(--card);border-color:var(--gold);box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+.vc.you{color:var(--sakura-deep)} .vc.ai{color:#2F5D8C}
+.vc.anc{color:#8A5A12;background:#FBF1D6;border:2px solid var(--gold-deep)}
+.vc.lm{box-shadow:0 0 0 2px var(--gold),0 0 14px rgba(221,182,110,.7)}
+.vc.gn{background:rgba(242,169,189,.2);border:2px dashed var(--sakura);color:var(--sakura)}
+:root[data-theme="day"] .vc.gn{color:var(--sakura-deep)}
+.vc.gh{box-shadow:0 0 0 3px rgba(242,169,189,.7)}
+.vc.drop{animation:vdrop .5s cubic-bezier(.2,1.5,.4,1) both;animation-delay:calc(var(--i,0) * 90ms)}
+@keyframes vdrop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+.vslast{flex:none;padding:2px 16px 4px;min-height:34px}
+.ll{display:flex;align-items:baseline;gap:8px;font:400 14px/1.5 var(--kai);color:var(--mute);white-space:nowrap;overflow:hidden}
+.ll b{font:700 14px var(--kai);flex:none}
+.ll.you b{color:var(--sakura)} .ll.ai b{color:#7FA6D6}
+:root[data-theme="day"] .ll.you b{color:var(--sakura-deep)} :root[data-theme="day"] .ll.ai b{color:#2F5D8C}
+.ll .lw{font:700 17px var(--serif);letter-spacing:.08em;color:var(--fg);flex:none}
+.ll .lg{font:700 14px var(--serif);color:var(--gold);flex:none}
+.ll .lm2{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ll.hint{justify-content:center}
+.vsdock{flex:none;padding:8px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,var(--bank0),var(--bank1));
+  border-top:1px solid var(--gold-line);border-radius:22px 22px 0 0;box-shadow:0 -16px 40px -18px rgba(0,0,0,.7)}
+.vsstatus{min-height:24px;text-align:center;font:600 15px/1.5 var(--kai);color:var(--mute)}
+.vsstatus.err{color:#E0728A} .vsstatus.ok{color:var(--gold)}
+.vsstatus.think::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:dots 1.2s steps(4,end) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.vsinput{display:flex;gap:10px;margin-top:6px}
+.vsinput input{flex:1;min-width:0;height:54px;border-radius:27px;border:1.5px solid var(--gold-line);background:var(--surface);color:var(--fg);padding:0 18px;
+  font:700 26px var(--serif);letter-spacing:.24em;text-align:center}
+.vsinput input::placeholder{font:400 17px var(--kai);letter-spacing:.04em;color:var(--mute)}
+.vsinput input:focus{outline:none;border-color:var(--sakura);box-shadow:0 0 0 3px rgba(242,169,189,.25)}
+.vsinput .act{flex:none;width:64px;min-height:54px;border-radius:27px}
+.vsrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.vsrow .pick{flex:1 1 100%;display:flex;align-items:center;gap:10px}
+.vsrow .pick .act{flex:none;width:54px}
+.vspick{flex:1;text-align:center;font:700 17px/1.3 var(--kai)}
+.vspick small{display:block;font:400 14px var(--kai);color:var(--mute)}
+.vsres{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin:16px 0 6px;text-align:center}
+.vsres div{padding:10px;border-radius:16px;border:1.5px solid var(--surface-line)}
+.vsres div.win{border-color:var(--gold);box-shadow:0 0 18px rgba(221,182,110,.35)}
+.vsres small{display:block;font:400 14px var(--kai);color:var(--mute)}
+.vsres b{font:700 40px/1.2 var(--serif);color:var(--gold);font-variant-numeric:tabular-nums}
+.vsres span{font:700 16px var(--kai);color:var(--mute)}
+.meta.warn #vsTime{color:#E0728A}
+
+/* ── 真人對戰：大廳、斷線提示 ── */
+.m-btns.stick{position:sticky;bottom:-22px;margin:14px -22px -22px;padding:14px 22px 22px;background:linear-gradient(180deg,transparent,var(--paper1) 28%);width:auto;align-self:stretch}
+.joinrow{display:flex;gap:10px;width:100%}
+.joinrow input{flex:1;min-width:0;min-height:48px;padding:0 14px;border-radius:14px;border:1.5px solid var(--gold-line);background:var(--surface);color:var(--fg);font:700 22px var(--serif);letter-spacing:.3em;text-align:center}
+.resume{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 4px;padding:10px 14px;border-radius:14px;border:1.5px dashed var(--gold-line);font:600 16px var(--kai)}
+.lobbycode{margin:14px auto;font:900 64px/1 var(--serif);letter-spacing:.18em;color:var(--gold);text-align:center;padding-left:.18em}
+.m-sub.err{color:#E8847C}
+.vsnet{position:absolute;inset:0;z-index:12;display:grid;place-items:center;padding:20px;background:rgba(6,12,28,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.vsnet.hidden{display:none}
+.vsnet .box{width:min(100%,360px);padding:22px 20px;border-radius:22px;text-align:center;background:linear-gradient(180deg,var(--paper0),var(--paper1));border:1.5px solid var(--gold-line)}
+.vsnet .ico{color:var(--gold);display:grid;place-items:center;animation:vsblink 1.4s ease-in-out infinite}
+.vsnet h3{margin:6px 0;font:700 24px var(--serif)}
+.vsnet p{margin:0 0 8px;font:400 16px/1.6 var(--kai)}
+.vsnet .clk{font:900 40px var(--serif);color:var(--gold);margin:4px 0 12px}
+.vsnet .row{display:flex;justify-content:center}
+@keyframes vsblink{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.vsnet .ico{animation:none}}
+
+.btn:has(svg){display:inline-flex;align-items:center;justify-content:center;gap:10px}
+
+</style>
+</head>
+
+<body data-view="home">
+<noscript><p style="padding:24px;font:18px/1.7 sans-serif;color:#F3EEDD;background:#0B1530">成語接龍需要啟用 JavaScript 才能遊玩。</p></noscript>
+
+<!-- 夜空背景 -->
+<div class="sky" aria-hidden="true">
+  <div class="moon"></div>
+  <svg class="hills" viewBox="0 0 800 200" preserveAspectRatio="none">
+    <path class="h1" d="M0 200V118C70 84 112 58 176 92C240 126 282 44 362 76C440 108 486 136 566 84C640 36 716 92 800 58V200Z"/>
+    <path class="h2" d="M0 200V150C80 124 140 106 214 132C290 158 340 104 430 124C520 144 600 112 690 128C740 137 774 130 800 122V200Z"/>
+  </svg>
+</div>
+<div class="petals" id="petals" aria-hidden="true"></div>
+
+<!-- 開場畫面 -->
+<div class="splash" id="splash" aria-hidden="true"><h1 class="vtitle">成語接龍</h1></div>
+
+<!-- 四個主頁面；由程式動態繪製內容 -->
+<main id="v-home" class="view page"></main>
+<main id="v-levels" class="view page hidden"></main>
+<main id="v-codex" class="view page hidden"></main>
+<main id="v-me" class="view page hidden"></main>
+
+<!-- 遊戲畫面 -->
+<section id="v-game" class="view hidden" aria-live="polite">
+  <header class="bar">
+    <button class="back" data-act="back" aria-label="返回"><span data-ic="left" data-s="22"></span>返回</button>
+    <div class="lv"><b id="gTitle"></b><span id="gSub"></span></div>
+    <div class="meta" id="gMeta"></div>
+  </header>
+  <div id="board" class="board"></div>
+  <footer id="bank" class="bank">
+    <div id="tiles" class="tiles"></div>
+    <div class="actions">
+      <button id="btnHint" class="act" data-act="hint" type="button"><span data-ic="bulb" data-s="20"></span>提示<small id="hintLeft">3</small></button>
+      <button id="btnMid" class="act" data-act="mid" type="button"></button>
+      <button id="btnOk" class="act primary" data-act="ok" type="button" disabled><span data-ic="check" data-s="20"></span>確認</button>
+    </div>
+  </footer>
+</section>
+
+<!-- AI 對戰畫面 -->
+<section id="v-vs" class="view hidden" aria-live="polite">
+  <header class="bar">
+    <button class="back" data-act="back" aria-label="返回"><span data-ic="left" data-s="22"></span>返回</button>
+    <div class="lv"><b>AI 對戰</b><span id="vsSub">填滿四字成語</span></div>
+    <div class="meta"><span id="vsTime"></span></div>
+  </header>
+  <div id="vsScore" class="vsscore"></div>
+  <div id="vsArea" class="vsarea"><div id="vsBoard" class="vsboard" role="grid" aria-label="成語棋盤"></div></div>
+  <div id="vsLast" class="vslast"></div>
+  <footer id="vsDock" class="vsdock">
+    <div id="vsStatus" class="vsstatus"></div>
+    <div class="vsinput">
+      <input id="vsInput" type="text" lang="zh-Hant" inputmode="text" enterkeyhint="send" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="輸入四字成語" aria-label="輸入四字成語">
+      <button id="vsSend" class="act primary" data-act="vsSend" type="button" aria-label="送出"><span data-ic="send" data-s="22"></span></button>
+    </div>
+    <div id="vsRow" class="vsrow"></div>
+  </footer>
+</section>
+
+<!-- 底部分頁列 -->
+<nav class="tabbar" aria-label="主選單"><div class="in">
+  <button class="tab" data-act="tab" data-arg="home" aria-current="page"><span data-ic="house" data-s="24"></span>遊玩</button>
+  <button class="tab" data-act="tab" data-arg="codex" aria-current="false"><span data-ic="book" data-s="24"></span>圖鑑</button>
+  <button class="tab" data-act="tab" data-arg="me" aria-current="false"><span data-ic="user" data-s="24"></span>我的</button>
+</div></nav>
+
+<!-- 對話框 -->
+<div id="modal" class="modal hidden" data-dismiss="1"><div id="paper" class="paper" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="toast" role="status"></div>
+
+<!-- 新版本提示（Service Worker 偵測到更新時顯示） -->
+<button id="update" class="update hidden" data-act="update" type="button"><span data-ic="download" data-s="20"></span>有新版本可用．立即更新</button>
+
+<!-- 題庫：[成語, 解釋, 難度 1~3]。新增成語只要在這裡加一列，並用 build.py 重新建置。 -->
+<script>
+const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],["始終如一","從開始到結束都不改變",1],["一心一意","心思專一，沒有其他念頭",1],["意氣風發","精神振奮，氣勢昂揚",2],["發憤圖強","下定決心，努力謀求進步",2],["強人所難","勉強別人去做辦不到的事",2],["難能可貴","不容易做到的事卻做到了，十分寶貴",1],["心想事成","心裡所想的事都能實現",1],["成千上萬","形容數量非常多",1],["萬紫千紅","形容百花盛開，色彩繽紛",2],["紅男綠女","穿著鮮豔華麗的青年男女",3],["女中豪傑","女子之中才能氣魄出眾的人",2],["萬眾一心","所有人團結同心",1],["心曠神怡","心胸開闊，精神愉快",2],["怡然自得","神態愉快而滿足",2],["得意洋洋","因稱心如意而神情驕傲得意",1],["洋洋灑灑","形容文章或談話氣勢盛大、內容豐富",3],["得天獨厚","天生的條件特別優越",2],["厚此薄彼","對人或事偏愛一方，輕視另一方",3],["天長地久","時間長久，永不改變",1],["久別重逢","分離許久後再度相見",1],["逢凶化吉","遇到危難，能轉為平安順利",2],["吉祥如意","諸事順心，吉利美好",1],["意味深長","含意深遠，耐人尋味",2],["長年累月","形容經過的時間很長久",2],["月明星稀","月光明亮，星星顯得稀疏",3],["稀奇古怪","罕見而奇特，不尋常",2],["言而有信","說話算話，守信用",1],["信口開河","隨口亂說，不顧事實",2],["河清海晏","黃河水清、大海平靜，比喻天下太平",3],["言歸於好","彼此重新和好",2],["好高騖遠","不切實際，追求過高過遠的目標",3],["遠走高飛","離開原地，到遠處發展",2],["飛黃騰達","比喻仕途得意，地位迅速高升",2],["達官貴人","地位高、有權勢的人",2],["人山人海","形容聚集的人非常多",1],["海闊天空","形容無拘無束，或談話漫無邊際",2],["空前絕後","以前沒有過，以後也不會再有",2],["後來居上","後到的人反而超越先到的人",2],["上下一心","全體上下團結一致",2],["心花怒放","心裡高興得像花盛開一般",2],["放虎歸山","放走壞人，留下後患",3],["山明水秀","山水景色清麗優美",1],["秀外慧中","外表秀麗，內在聰慧",3],["天翻地覆","形容變化巨大，徹底改變",2],["覆水難收","比喻事情已成定局，無法挽回",2],["天南地北","形容相隔遙遠，或漫無邊際地閒談",1],["地大物博","土地廣大，物產豐富",2],["博古通今","通曉古往今來的事",2],["通情達理","說話做事合乎情理",2],["理直氣壯","理由充足，說話有底氣",2],["壯志凌雲","遠大的志向高入雲霄",2],["雲淡風輕","形容心境閒適，或天氣晴和",2],["輕而易舉","形容事情很容易辦到",1],["舉一反三","由一件事類推到其他相關的事",1],["三心二意","猶豫不定，意念不專一",1],["三言兩語","形容話語很少、簡短",1],["語重心長","言辭懇切，情意深長",2],["長話短說","把冗長的話簡要地說出來",1],["說到做到","答應的事一定會做到",1],["到此為止","到這裡就結束",1],["地動山搖","形容聲勢浩大或變動劇烈",2],["事在人為","事情成不成，全看人的努力",1],["為所欲為","任意行動，毫無約束",2],["萬事如意","所有事情都順心",1],["如魚得水","比喻得到適合的環境或幫助",2],["魚目混珠","拿假的冒充真的",3],["珠聯璧合","比喻傑出人才或美好事物相配合",3],["合情合理","符合情理",1],["一事無成","一點成就也沒有",1],["好事多磨","美好的事情常有波折",2],["磨杵成針","比喻只要有恆心，就能成功",2],["針鋒相對","雙方的意見或行動尖銳對立",3],["對症下藥","針對問題採取適當的辦法",2],["功成名就","功業建立，名聲顯赫",1],["就事論事","依事情本身來討論，不牽涉其他",2],["名正言順","名義正當，道理說得通",2],["順水推舟","順著形勢順便幫助別人",2],["舟車勞頓","旅途奔波辛勞",3],["水到渠成","條件成熟，事情自然成功",2],["水落石出","真相完全顯露出來",1],["出人頭地","超越別人，表現傑出",2],["出口成章","說話文雅，隨口就成文章",2],["水深火熱","比喻人民生活處於極度痛苦的境地",2],["熱淚盈眶","感動得眼眶盈滿淚水",2],["風調雨順","風雨適時，有利農作",1],["風平浪靜","比喻平安無事",1],["靜觀其變","冷靜觀察事態的發展",2],["變本加厲","情況比以前更加嚴重",3],["厲兵秣馬","磨利兵器、餵飽戰馬，準備作戰",3],["馬到成功","一出手就順利成功",1],["馬不停蹄","比喻不間斷地向前行進",2],["春風得意","比喻事業順利，心情舒暢",2],["風雨同舟","共同度過困難",2],["一帆風順","比喻事情進行順利，毫無阻礙",1],["風起雲湧","比喻事物蓬勃發展，聲勢浩大",2],["雲開見日","烏雲散去露出太陽，比喻冤屈或困境消除",3],["日新月異","發展變化迅速，不斷出現新事物",2],["異想天開","想法離奇，不切實際",2],["開門見山","說話或寫文章直截了當",1],["山窮水盡","比喻走投無路",2],["山高水長","比喻恩德深遠",3],["盡善盡美","完美無缺",2],["美中不足","大致很好，但仍有小缺憾",2],["足智多謀","智慧豐富，善於謀略",2],["心滿意足","心願得到滿足，十分滿意",1],["時來運轉","時機到來，運氣好轉",2],["轉危為安","脫離危險，轉為平安",2],["安居樂業","生活安定，樂於工作",1],["與時俱進","跟隨時代潮流不斷進步",2],["進退兩難","前進或後退都有困難",1],["難分難捨","感情深厚，不忍分離",2],["捨己為人","不顧自己，一心為他人",2],["全力以赴","用盡全部力量去做",1],["赴湯蹈火","比喻不避艱險",2],["火上加油","比喻使事態更加嚴重",2],["油腔滑調","說話輕浮油滑，不誠懇",3],["調虎離山","用計引誘對方離開原處",2],["火樹銀花","形容燈火輝煌，景色繁華",3],["花好月圓","比喻美滿團圓",1],["花言巧語","虛偽而動聽的話",2],["花容月貌","形容女子容貌美麗",3],["貌合神離","表面親近，實際上心意不合",3],["離鄉背井","離開家鄉到外地",2],["井井有條","條理分明，整齊有序",2],["井底之蛙","比喻見識狹小的人",2],["馬馬虎虎","做事隨便，不認真",1],["虎頭蛇尾","比喻做事有始無終，開頭盛大、結尾冷淡",2],["尾大不掉","下屬勢力過大，難以控制",3],["老馬識途","比喻有經驗的人熟悉情況",2],["龍飛鳳舞","形容書法筆勢飛動奔放",2],["舞文弄墨","玩弄文字筆墨",3],["墨守成規","固執守舊，不肯改變",2],["龍馬精神","形容人精力旺盛",3],["神采奕奕","精神飽滿，容光煥發",2],["神通廣大","本領高強，辦法很多",2],["大驚小怪","對平常的事過分驚訝",1],["大公無私","辦事公正，不謀私利",2],["大器晚成","能擔大任的人，成就來得較晚",2],["大同小異","大致相同，略有差別",1],["異口同聲","大家說的話完全一致",1],["聲東擊西","表面聲張攻東，實際攻打西邊",2],["聲色俱厲","說話的聲音和神色都極嚴厲",3],["無微不至","關懷照顧得非常周到",2],["至高無上","最高，沒有更高的",2],["上行下效","上面的人怎麼做，下面的人跟著學",3],["無可奈何","沒有辦法",1],["何樂不為","有什麼不願意做的呢",2],["為人師表","在品德學問上成為他人的榜樣",2],["表裡如一","外表和內心完全一致",2],["無獨有偶","事情不止一件，另有類似的情況",3],["無濟於事","對事情沒有幫助",2],["無憂無慮","沒有任何憂愁掛慮",1],["無中生有","憑空捏造",2],["有條不紊","有條理而不混亂",2],["有口皆碑","人人稱讚",2],["有勇無謀","只有勇氣，缺乏智謀",2],["有名無實","空有名義，沒有實質",2],["實事求是","從實際出發，探求真相",2],["是非分明","對與錯分得很清楚",2],["明察秋毫","能洞察極細微的事物",3],["明哲保身","明智的人設法保全自身",3],["身體力行","親自努力去實踐",2],["行雲流水","形容文章或動作自然流暢",2],["身臨其境","親身處在那種環境之中",2],["有備無患","事先有準備，就不怕出事",1],["患得患失","對得失過分擔憂",3],["失魂落魄","驚慌得神志不定",3],["萬無一失","絕對不會出差錯",1],["失之交臂","當面錯過良機",3],["不言而喻","不用說就明白",2],["不勝枚舉","多得無法一一列舉",3],["不可思議","無法想像或理解",1],["不約而同","事先沒有約定，卻彼此一致",1],["同甘共苦","共同享受快樂，共同承擔苦難",2],["苦盡甘來","艱苦過去，幸福到來",1],["來日方長","未來的日子還很長",2],["來龍去脈","事情的前因後果",2],["來之不易","得到的過程很艱難",1],["易如反掌","形容事情極為容易",1],["掌上明珠","比喻極受疼愛的孩子",2],["同心協力","大家齊心合力",1],["力不從心","想做卻力量不夠",2],["力爭上游","努力爭取上進",2],["同舟共濟","共同合作度過難關",2],["濟濟一堂","許多人聚集在同一處",3],["堂堂正正","光明正大，毫不卑怯",2],["正大光明","心地坦白，言行正派",1],["心有餘悸","事情過後仍感到害怕",3],["心不在焉","心思不集中",2],["心領神會","不必明說，心裡已經領悟",2],["心甘情願","完全出於自願",1],["心灰意冷","失望消沉，意志低落",2],["冷嘲熱諷","尖刻地嘲笑諷刺",3],["冷若冰霜","比喻待人態度冷淡",2],["心急如焚","心中焦急得像被火燒",2],["心平氣和","心情平靜，態度溫和",1],["和藹可親","態度溫和，容易親近",2],["和顏悅色","神態溫和愉快",2],["和平共處","彼此和睦相處",2],["處變不驚","面對突然的變故仍保持鎮定",3],["驚天動地","形容聲勢或影響極大",2],["驚弓之鳥","受過驚嚇，遇到小事就恐慌的人",3],["驚慌失措","因驚恐而不知如何是好",2],["心驚膽戰","十分恐懼",2],["戰無不勝","每次作戰都能獲勝",2],["戰戰兢兢","形容恐懼而小心謹慎的樣子",3],["生龍活虎","形容充滿活力",2],["生機勃勃","充滿生命力",3],["生財有道","賺錢很有方法",2],["道聽塗說","沒有根據的傳聞",3],["說長道短","隨意議論別人的是非",2],["短兵相接","近距離交戰，比喻面對面較量",3],["接二連三","一個接著一個，連續不斷",1],["起死回生","把快死的人救活，比喻挽回危局",2],["九死一生","形容經歷極大危險而僥倖存活",2],["言行一致","說的和做的相符",1],["言多必失","話說得多，難免出差錯",2],["言傳身教","用言語傳授，以行動示範",2],["教學相長","教與學互相促進",2],["千言萬語","形容話很多",1],["語無倫次","話說得沒有條理",2],["畫蛇添足","比喻多此一舉，反而壞事",1],["足不出戶","不踏出家門一步",2],["琴棋書畫","泛指文人的四種雅事",2],["對牛彈琴","比喻對不懂的人說道理，白費力氣",2],["畫地為牢","劃定範圍來限制自己",3],["牢不可破","非常堅固，無法破壞",2],["破釜沉舟","下定決心，不留退路",2],["破涕為笑","停止哭泣，露出笑容",2],["笑逐顏開","滿臉笑容，非常高興",2],["笑裡藏刀","表面和善，內心陰險",3],["刀山火海","比喻極危險艱難的境地",2],["海底撈針","比喻極難找到",2],["海枯石爛","比喻歷時極久，意志堅定不變",3],["海納百川","比喻胸襟寬闊，能容納各種意見",3],["川流不息","像河水般連續不斷",2],["息事寧人","平息糾紛，讓大家安寧",3],["人才輩出","傑出的人物不斷湧現",2],["人定勝天","人的意志與努力能戰勝自然",2],["目不轉睛","眼睛一直盯著看",1],["目瞪口呆","驚訝得說不出話",2],["目中無人","驕傲自大，看不起別人",2],["口是心非","嘴上說的和心裡想的不同",2],["口若懸河","說話滔滔不絕",2],["口蜜腹劍","嘴巴甜，心地狠毒",3],["劍拔弩張","形勢緊張，一觸即發",3],["張冠李戴","把名稱或事實弄錯",3],["非同小可","不是平常的小事",2],["可想而知","可以推想得知",1],["知足常樂","知道滿足，就常常快樂",1],["樂在其中","從事某事時感到快樂",1],["中流砥柱","比喻能在艱難環境中堅定支撐大局的人",3],["樂極生悲","快樂到極點，反而發生悲傷的事",3],["悲歡離合","人生中的苦樂聚散",2],["悲天憫人","哀嘆時世艱難，憐憫人民疾苦",3],["樂此不疲","因為喜愛，而不覺得疲倦",2],["疲於奔命","為事奔走，疲憊不堪",3],["助人為樂","以幫助別人為快樂",1],["鼎力相助","大力幫助",3],["大名鼎鼎","名聲很大",2],["大功告成","重大任務順利完成",1],["大張旗鼓","形容聲勢浩大",3],["鼓舞人心","激勵振奮大家的精神",2],["學以致用","把學到的知識運用到實際中",1],["用心良苦","費盡心思，十分良善的用意",2],["學富五車","形容讀書很多，學識淵博",3],["車水馬龍","形容來往車馬很多，熱鬧繁華",1],["龍騰虎躍","比喻奮發有為，氣勢旺盛",3],["愛不釋手","喜愛得捨不得放手",2],["手舞足蹈","高興得手腳舞動",2],["手足無措","慌亂得不知怎麼辦",2],["手到擒來","比喻做事很有把握，輕而易舉",3],["愛屋及烏","因愛一個人而連帶喜愛與他有關的人事物",3],["眼花撩亂","景象繁雜，使人看得眼睛迷亂",2],["亂七八糟","形容雜亂無章",1],["眼明手快","觀察敏銳，動作迅速",2],["快馬加鞭","比喻加快速度",2],["鞭長莫及","力量無法達到",3],["及時行樂","把握當下盡情享樂",2],["紙上談兵","空談理論，不能解決實際問題",2],["兵貴神速","用兵貴在行動迅速",3],["兵荒馬亂","戰亂時，社會動盪不安",3],["春暖花開","春天氣候溫暖，百花盛開",1],["春回大地","春天來臨，萬物復甦",1],["春華秋實","春天開花，秋天結果，比喻努力有成",3],["春風化雨","比喻良好的教化",3],["雨過天青","比喻情況好轉",3],["青出於藍","學生勝過老師",2],["青梅竹馬","男女幼時親密相處",2],["青山綠水","形容美好的自然景色",1],["日以繼夜","白天晚上連續不斷",2],["夜以繼日","日夜不停地做事",2],["日久天長","時間長久",1],["日理萬機","處理許多重要事務",3],["機不可失","機會難得，不可錯過",2],["夜深人靜","深夜時四周安靜",1],["光明正大","心地坦白，行為正派",1],["光彩奪目","色彩鮮明，十分耀眼",2],["精益求精","已經很好，還要追求更好",2],["精打細算","仔細計算，節省使用",2],["精疲力盡","精神與體力都耗盡",2],["金玉良言","珍貴而有益的勸告",2],["金榜題名","科舉考試中選",2],["金石為開","誠心所至，連金石也能打開",3],["千辛萬苦","形容經歷許多艱難困苦",1],["千載難逢","形容機會極為難得",2],["千變萬化","形容變化極多",1],["化險為夷","把危險轉為平安",2],["一日千里","形容進步或發展極為迅速",1],["自言自語","一個人對自己說話",1],["自強不息","自己努力向上，永不停止",2],["自食其力","靠自己的勞動維持生活",1],["自由自在","不受拘束，輕鬆舒適",1],["在所難免","不容易避免",2],["守株待兔","比喻不肯努力，妄想僥倖",1],["兔死狐悲","因同類遭遇不幸而感傷",3],["狐假虎威","倚仗別人的權勢欺壓人",2],["威武不屈","在強權面前不屈服",3],["屈指可數","少到可以用手指數出來",2],["百發百中","每次射擊都命中，比喻很有把握",2],["百花齊放","各種花朵同時盛開",2],["百川歸海","比喻大勢所趨，眾望所歸",3],["百年好合","祝福新婚夫妻的話",1],["一鳴驚人","平時默默無聞，一做事就有驚人表現",2],["一諾千金","說話算話，信用可靠",2],["一目了然","一眼就能看清楚",1],["一舉兩得","做一件事得到兩種好處",1],["一見鍾情","初次見面就產生愛慕",2],["情投意合","彼此心意相通，感情融洽",2],["一馬當先","比喻走在最前面，帶頭做事",2],["先見之明","事先看清未來的眼光",3],["畫龍點睛","比喻在關鍵處加上精采一筆",2],["亡羊補牢","出了問題之後設法補救",1],["井然有序","整齊而有條理",2],["一針見血","比喻說話切中要害",2],["一絲不苟","做事認真細緻，一點也不馬虎",2],["一氣呵成","比喻文章或工作一口氣完成",2],["一籌莫展","一點辦法也想不出來",3],["一覽無遺","一眼就全部看清楚",2],["一塵不染","形容環境非常乾淨",2],["一望無際","一眼望去看不到邊",1],["一波三折","比喻事情進行得曲折反覆",3],["一視同仁","對待每個人都一樣",2],["一勞永逸","辛苦一次，以後不再費力",2],["一曝十寒","比喻做事沒有恆心，時做時停",3],["一言為定","說定了就不再更改",1],["一無所有","什麼都沒有",1],["一敗塗地","徹底失敗，不可收拾",2],["一網打盡","全部捉拿或消滅",2],["一反常態","完全改變平常的樣子",2],["一鼓作氣","趁著勇氣旺盛，一口氣完成",2],["一箭雙鵰","做一件事同時達到兩個目的",2],["一心二用","同時做兩件事而不專心",2],["一知半解","知道得不完全、不透徹",2],["一模一樣","完全相同",1],["一毛不拔","形容非常吝嗇",2],["二話不說","不多說一句就立刻去做",2],["三番五次","一次又一次，次數很多",2],["三長兩短","指意外的災禍",3],["四面八方","各個方向和地方",1],["四通八達","交通四方相通，十分便利",2],["五光十色","色彩繁多而華麗",2],["五花八門","變化多端，花樣繁多",2],["六神無主","驚慌得沒了主意",2],["七上八下","心神不安",2],["七嘴八舌","大家紛紛發言，聲音雜亂",1],["八面玲瓏","處事圓滑，各方面都應付得宜",3],["九牛一毛","比喻極微小的一部分",3],["十全十美","完美無缺",1],["十拿九穩","很有把握",2],["十年寒窗","長年辛苦地讀書",2],["百折不撓","屢次受挫，意志仍不屈服",3],["百依百順","一切都順從",2],["百思不解","想了很久仍然不明白",2],["千鈞一髮","比喻情況萬分危急",3],["千篇一律","形容毫無變化、非常刻板",2],["千奇百怪","形容事物奇特而繁多",2],["千里迢迢","路途非常遙遠",2],["千山萬水","形容路途遙遠艱險",2],["萬古長青","永遠保持生機",2],["萬象更新","一切事物都換上新面貌",3],["萬家燈火","形容夜晚城市燈火輝煌",2],["萬里無雲","天空晴朗，沒有一絲雲",1],["萬般無奈","一點辦法也沒有",2],["天衣無縫","比喻事物完美自然，找不出破綻",3],["天高地厚","比喻事情的艱難與複雜",3],["天涯海角","比喻極遙遠的地方",2],["天馬行空","比喻才思奔放，不受拘束",2],["天真爛漫","純真自然，毫不做作",2],["天災人禍","自然與人為造成的災難",2],["天經地義","理所當然，不容懷疑",3],["天昏地暗","形容天色昏暗或局面混亂",2],["天各一方","彼此相隔遙遠",2],["天賦異稟","天生的資質特別優異",3],["天下太平","國家安定，社會平安",1],["地廣人稀","土地廣大而人口稀少",2],["地利人和","地理形勢與人心都有利",3],["日積月累","長時間一點一滴地累積",2],["日復一日","一天又一天，不斷重複",1],["日月如梭","形容時間過得很快",2],["日上三竿","太陽升得很高，比喻時間不早",2],["月黑風高","夜晚漆黑又刮大風",2],["人云亦云","沒有主見，別人怎麼說就跟著說",2],["人心惶惶","人人驚慌不安",2],["人傑地靈","傑出人物出生的地方也靈秀",3],["人仰馬翻","形容混亂不堪",3],["人聲鼎沸","形容喧鬧嘈雜",2],["人之常情","一般人都有的心情",2],["人財兩空","人與錢財都失去了",3],["人盡其才","讓每個人都能發揮才能",2],["人浮於事","人員多於事情，用人過多",3],["人才濟濟","有才能的人很多",2],["心悅誠服","真心佩服，誠意順從",2],["心如止水","心境平靜，不起波瀾",2],["心直口快","性情直爽，有話直說",2],["心猿意馬","心思浮動，不能專一",3],["心照不宣","彼此心裡明白而不說出來",3],["心安理得","自認合理，心裡坦然",2],["心浮氣躁","心緒不寧，性情急躁",2],["心血來潮","心裡忽然起了某個念頭",2],["心力交瘁","身心極度疲憊",3],["心懷叵測","存心險惡，難以預料",3],["心服口服","從心裡真正佩服",2],["意猶未盡","興致還沒得到滿足",2],["出乎意料","超出原本的預料",2],["言簡意賅","話語簡短而意思完整",3],["言過其實","說得超過實際的情形",2],["言不由衷","說的話並非出自真心",3],["言聽計從","對人十分信任，完全順從",3],["出爾反爾","說話反覆，不守信用",3],["語驚四座","說的話讓在場的人都吃驚",3],["口乾舌燥","說話太多，口舌發乾",2],["口誅筆伐","用言語和文字公開譴責",3],["口耳相傳","靠口頭一個傳一個",2],["口出狂言","說出狂妄的話",2],["口齒伶俐","說話流利靈巧",2],["手忙腳亂","慌亂得不知如何是好",1],["手無寸鐵","手上沒有任何武器",2],["手下留情","處理時放寬一些，不做絕",1],["舉足輕重","地位重要，影響很大",2],["舉世聞名","全世界都知道",1],["舉世無雙","世界上沒有第二個",2],["舉棋不定","猶豫不決，拿不定主意",3],["舉目無親","沒有任何親人可依靠",2],["耳聰目明","聽覺和視覺都靈敏",2],["耳熟能詳","聽得多了，能夠說得很詳細",2],["耳目一新","所見所聞都有新鮮的感受",2],["耳濡目染","常聽常看，不知不覺受到影響",3],["目光如炬","眼光明亮，見識遠大",3],["目光短淺","見識不夠長遠",2],["面面俱到","各方面都照顧到",2],["面紅耳赤","因羞愧或激動而臉紅",2],["面目全非","變得和原來完全不同",2],["風和日麗","天氣晴和，景色明朗",1],["風吹草動","比喻輕微的動靜",2],["風塵僕僕","旅途勞累辛苦",3],["風燭殘年","比喻晚年處境不安定",3],["風雨無阻","不怕風雨，照常進行",1],["風馳電掣","形容速度極快",2],["風光明媚","景色明朗美麗",1],["雲遊四海","四處遊歷，行蹤不定",2],["雨後春筍","比喻新事物大量湧現",2],["雪中送炭","在別人急需時給予幫助",1],["雪上加霜","比喻災難接連而來",2],["雪泥鴻爪","比喻往事留下的痕跡",3],["冰天雪地","形容天氣極為寒冷",1],["冰清玉潔","比喻人品高尚純潔",3],["電光石火","比喻極短暫的時間",3],["雷厲風行","做事迅速而嚴厲",3],["暴風驟雨","來勢猛烈的風雨",2],["水乳交融","比喻關係十分融洽",3],["水漲船高","比喻事物隨著基礎提高而提高",2],["水泄不通","擠得非常緊密，連水也流不出",2],["水火不容","比喻雙方對立，無法相容",2],["山盟海誓","男女相愛時立下的誓言",2],["山清水秀","山水景色清麗優美",1],["山重水複","山水重重疊疊，路徑迷茫",3],["山珍海味","各種珍貴美味的食物",2],["海市蜃樓","虛幻不實的景象",2],["滄海桑田","比喻世事變化極大",3],["滄海一粟","比喻極其渺小",3],["波瀾壯闊","比喻聲勢浩大",3],["波光粼粼","水面閃動著細碎的光",2],["江河日下","情況一天天變壞",3],["泰山北斗","比喻德高望重或成就卓越的人",3],["高山流水","比喻知音或美妙的音樂",2],["石沉大海","比喻一去不回，沒有消息",2],["湖光山色","湖泊與山岳的景色",2],["花團錦簇","形容色彩絢麗繁盛",3],["花枝招展","打扮得豔麗動人",2],["花天酒地","沉溺於吃喝玩樂",3],["草木皆兵","疑神疑鬼，十分驚慌",3],["草長鶯飛","形容江南春天的景象",3],["樹大招風","名聲或地位高容易招來嫉妒",3],["枝繁葉茂","枝葉繁盛",2],["根深蒂固","基礎穩固，不易動搖",2],["柳暗花明","在絕境中忽然出現轉機",3],["鳥語花香","形容春天景色美好",1],["鳥盡弓藏","事情成功後就丟棄有功的人",3],["林林總總","形容眾多而繁雜",3],["金碧輝煌","形容建築華麗耀眼",2],["金科玉律","不可變更的法規或信條",3],["金枝玉葉","比喻出身高貴的人",3],["金蟬脫殼","比喻用計脫身",3],["金玉滿堂","形容財富很多",2],["玉樹臨風","形容男子風姿俊秀",3],["玉石俱焚","好的壞的一起毀滅",3],["銅牆鐵壁","比喻防禦堅固，不易攻破",2],["鐵石心腸","心硬，不為感情所動",2],["鐵面無私","公正嚴明，不講私情",2],["鐵證如山","證據確鑿，無法推翻",2],["銀裝素裹","形容雪後白茫茫的景色",3],["大顯身手","充分展現本領",2],["大展鴻圖","實現遠大的計畫",2],["大智若愚","真正聰明的人不炫耀聰明",3],["大刀闊斧","做事果斷有魄力",2],["大徹大悟","徹底領悟道理",3],["大相逕庭","彼此相差很遠",3],["大放異彩","表現特別傑出",2],["大有可為","很有發展前途",2],["小心翼翼","非常謹慎小心",1],["小題大做","把小事當成大事處理",2],["小巧玲瓏","小而精緻靈巧",2],["長驅直入","毫無阻擋地向前推進",3],["長篇大論","冗長的言論或文章",2],["長吁短嘆","因憂愁而不斷嘆氣",3],["長生不老","永遠活著，不會衰老",1],["短小精悍","文章或人物簡短而有力",3],["自告奮勇","主動請求擔任某事",2],["自暴自棄","不求上進，自甘墮落",3],["自相矛盾","言行前後互相衝突",2],["自知之明","能夠了解自己的長短",2],["自作自受","自己造成的後果自己承受",2],["自力更生","依靠自己的力量謀生",2],["自給自足","靠自己供給所需",2],["自欺欺人","欺騙自己也欺騙別人",2],["獨一無二","沒有第二個",1],["獨具慧眼","具有獨到的眼光",3],["獨木難支","一個人的力量難以支撐大局",3],["獨立自主","不依賴別人，自己作主",2],["不屈不撓","不屈服也不退縮",2],["不辭辛勞","不怕辛苦",2],["不拘小節","不在意小事",3],["不翼而飛","東西忽然不見了",2],["不以為然","不認為是對的",2],["不知所措","不知道該怎麼辦",2],["不計其數","多得無法計算",2],["不遺餘力","用盡全部力量",2],["不省人事","失去知覺",3],["不可救藥","無法挽救",3],["不亦樂乎","非常快樂的樣子",2],["不攻自破","不用攻擊，自己就垮了",3],["不卑不亢","態度適中，不自卑也不傲慢",3],["不恥下問","不以向地位或學問比自己低的人請教為恥",3],["不勞而獲","不付出勞力卻得到成果",2],["無地自容","羞愧得沒有地方可以躲藏",2],["無所適從","不知道依從哪一個才好",3],["無懈可擊","沒有漏洞可以攻擊",3],["無與倫比","沒有可以相比的",3],["無動於衷","心裡毫不被觸動",3],["無拘無束","不受任何限制",2],["無影無蹤","完全看不見蹤跡",2],["無精打采","提不起精神",2],["無理取鬧","沒有道理地吵鬧",2],["無價之寶","非常珍貴的寶物",2],["非比尋常","不同於平常",2],["前功盡棄","以前的努力全都白費",2],["前所未有","從來沒有過",1],["前赴後繼","勇往直前，一個接著一個",3],["前因後果","事情發生的原因與結果",2],["前思後想","反覆地思考",2],["前呼後擁","形容隨從眾多",3],["後顧之憂","來自後方的憂慮",3],["後生可畏","年輕人有潛力，值得敬畏",3],["後患無窮","留下無窮的禍害",2],["上天入地","比喻想盡各種辦法",3],["下不為例","這次例外，以後不可以",2],["下筆成章","一落筆就寫成文章，形容文思敏捷",3],["左思右想","反覆思考",1],["左右為難","不管怎麼做都有困難",2],["左右逢源","做事處處順利",3],["中規中矩","合乎規矩",3],["中西合璧","中國與西方的特色融合在一起",2],["外強中乾","外表強大而內部虛弱",3],["內憂外患","國家內部與外部的困擾",3],["相親相愛","彼此親近喜愛",1],["相輔相成","互相配合，互相補足",2],["相依為命","彼此依靠著生活",2],["相得益彰","互相襯托而更顯出色",3],["相提並論","把不同的人或事放在一起談論",3],["相見恨晚","遺憾太晚才認識",3],["相敬如賓","夫妻互相尊敬",3],["共襄盛舉","共同參與盛大的事",3],["共存共榮","共同存在、共同繁榮",2],["並駕齊驅","彼此不相上下",3],["旗鼓相當","雙方力量不相上下",3],["勢均力敵","雙方力量相等",3],["勢如破竹","比喻進展順利，毫無阻礙",3],["勢不可擋","氣勢強大，無法抵擋",2],["力挽狂瀾","竭力挽回危急的局面",3],["力排眾議","極力排除各種不同的意見",3],["情不自禁","無法控制自己的感情",2],["情有獨鍾","感情特別專注在某人或某物",3],["情同手足","感情像親兄弟一樣",2],["情深義重","感情深厚，情義重大",2],["情真意切","感情真摯誠懇",2],["義無反顧","為了正義勇往直前，絕不回頭",3],["義不容辭","道義上不能推卸",2],["義正詞嚴","道理正當，言詞嚴正",3],["理所當然","按道理本來就應該如此",2],["理屈詞窮","理由站不住腳，無話可說",3],["道貌岸然","外表莊重嚴肅",3],["道不拾遺","形容社會風氣良好",3],["學無止境","學習沒有終點",1],["學貫中西","通曉中國與西方的學問",3],["書香門第","世代讀書人的家庭",2],["文質彬彬","文雅有禮貌的樣子",3],["文武雙全","文才與武藝都具備",2],["文過飾非","掩飾自己的過錯",3],["文思泉湧","文章的構想像泉水般湧出",2],["妙筆生花","比喻文才出色",2],["筆走龍蛇","形容書法氣勢奔放",3],["引經據典","引用經書典籍作為根據",2],["詩情畫意","像詩和畫一樣美好的意境",2],["才高八斗","形容才華出眾",2],["才華橫溢","才華十分豐富",2],["才疏學淺","才能不高，學問不深（自謙）",3],["博學多聞","學問廣博，見聞豐富",2],["博大精深","廣大而深遠",3],["知書達禮","有學識又懂得禮節",2],["知己知彼","了解自己也了解對方",2],["知錯能改","知道錯誤就能改正",1],["知難而退","知道困難就退卻",2],["知恩圖報","感念恩惠並設法回報",2],["行之有效","實行起來有成效",2],["行色匆匆","行走時神色匆忙",2],["行屍走肉","比喻沒有精神、沒有作為的人",3],["動人心弦","使人心裡受到感動",2],["動輒得咎","一有動作就受到責備",3],["動如脫兔","行動像脫逃的兔子般迅速",3],["走投無路","沒有地方可去，無路可走",2],["走馬看花","粗略地觀察事物",2],["飛禽走獸","泛指鳥類與獸類",2],["奔走相告","急忙互相通知",2],["生死與共","共同面對生與死",2],["生意盎然","充滿生機",3],["生離死別","活著分離與死亡分別",2],["死裡逃生","從極度危險中逃脫",2],["死而後已","到死才停止",3],["死心塌地","心意堅決，不再改變",3],["活靈活現","形容描寫或表演非常生動逼真",2],["活蹦亂跳","形容健康有活力",2],["絕處逢生","在絕境中得到生機",2],["絕無僅有","極為稀少",2],["絕口不提","完全不談起",2],["好景不常","美好的光景不會長久",2],["好大喜功","喜歡做大事，追求功績",3],["美不勝收","美好的景物多得看不完",3],["美輪美奐","形容房屋高大華麗",3],["美夢成真","夢想成為事實",1],["美味佳餚","好吃的食物",1],["佳偶天成","美好的婚姻是天生註定的",3],["良師益友","好的老師與有益的朋友",2],["良辰美景","美好的時光和景色",2],["良藥苦口","有益的勸告往往不好聽",2],["安然無恙","平安沒有事",2],["安分守己","守本分，不惹事",2],["安貧樂道","安於貧困，樂於守道",3],["安步當車","不趕時間，慢慢走當作坐車",3],["平易近人","態度和善，容易親近",2],["平淡無奇","平凡而沒有特色",2],["平步青雲","比喻一下子就升到很高的地位",3],["平分秋色","雙方各占一半，不相上下",3],["和氣生財","待人和氣，生意就會興隆",2],["光陰似箭","時間過得像射出的箭一樣快",1],["光宗耀祖","為祖先爭光",2],["光輝燦爛","光彩明亮耀眼",2],["光芒萬丈","光線向四面八方照射",2],["明鏡高懸","比喻執法公正廉明",3],["明日黃花","比喻過時的事物",3],["明知故犯","明明知道不對卻還去做",2],["明辨是非","清楚分辨對與錯",2],["明眸皓齒","眼睛明亮，牙齒潔白",3],["新陳代謝","新舊事物不斷更替",2],["新仇舊恨","新舊的仇怨",3],["推陳出新","去掉舊的，創造新的",3],["嶄露頭角","才能或本領開始顯現出來",3],["煥然一新","面貌完全改變而有新氣象",2],["耀武揚威","炫耀武力，顯示威風",3],["時過境遷","時間過去，情況也改變了",2],["時不我待","時間不等人",3],["老當益壯","年紀雖大，志氣更加旺盛",3],["老謀深算","考慮精明，打算深遠",3],["老生常談","陳舊而沒有新意的言論",3],["老態龍鍾","年老體衰，行動不便",3],["少年老成","年紀輕輕卻很成熟穩重",3],["白髮蒼蒼","頭髮花白，形容年老",2],["白頭偕老","夫婦相伴到老",1],["白手起家","從一無所有開始創業",2],["白駒過隙","比喻光陰迅速",3],["白雲蒼狗","比喻世事變化無常",3],["龍盤虎踞","形容地勢雄偉險要",3],["虎視眈眈","貪婪兇狠地盯著",3],["虎口餘生","從大危險中逃脫",3],["虎背熊腰","形容身體魁梧健壯",2],["龍鳳呈祥","吉祥美好的象徵",2],["鳳毛麟角","比喻稀少而珍貴的人或物",3],["鶴立雞群","比喻才能或儀表出眾",2],["雞犬不寧","形容騷擾得連雞狗都不得安寧",3],["雞飛狗跳","形容混亂喧鬧",2],["狗急跳牆","比喻情急時不顧一切冒險",3],["馬首是瞻","比喻聽從他人的指揮",3],["犬馬之勞","願意為人效勞的謙詞",3],["魚貫而入","像游魚般一個接一個進入",2],["蛛絲馬跡","比喻隱約可尋的線索",3],["蜻蜓點水","比喻做事膚淺不深入",2],["蠶食鯨吞","比喻逐步侵占",3],["螳臂當車","比喻不自量力",3],["鴉雀無聲","形容非常安靜",2],["膽大心細","既勇敢又細心",2],["事半功倍","用力少而收效大",2],["事與願違","結果與願望相反",2],["事過境遷","事情過去，情況也改變了",3],["事必躬親","任何事都親自處理",3],["物極必反","事物發展到極點會轉向反面",3],["物美價廉","品質好而價錢便宜",1],["物換星移","景物與時序不斷變遷",3],["功虧一簣","只差最後一步而失敗",3],["功德圓滿","事情完滿結束",3],["成家立業","結婚成家並建立事業",2],["成人之美","幫助別人成就好事",3],["成績斐然","成績十分顯著",2],["爭先恐後","搶著向前，唯恐落後",1],["爭分奪秒","珍惜每一分每一秒",2],["奮不顧身","勇往直前，不顧自身安危",2],["奮發有為","振作精神，有所作為",2],["勇往直前","勇敢地向前邁進",1],["忍氣吞聲","忍受委屈，不敢作聲",2],["忍辱負重","忍受屈辱，承擔重任",3],["堅持不懈","持續努力，毫不鬆懈",1],["堅貞不屈","意志堅定，不肯屈服",3],["持之以恆","長久堅持下去",2],["專心致志","心思專一，全力投入",2],["全神貫注","集中全部精神",2],["聚精會神","集中精神，專心一意",2],["聚沙成塔","比喻積少成多",2],["積少成多","一點一滴累積而變多",1],["集思廣益","集合眾人的智慧，擴大效益",2],["集腋成裘","比喻積少成多",3],["眾志成城","大家團結一心，力量無比強大",3],["眾望所歸","得到大家的期待和信任",3],["眾目睽睽","許多人的眼睛都在看著",3],["眾說紛紜","各種說法很多，意見不一",2],["談笑風生","說說笑笑，興致很高",2],["談何容易","說起來容易，做起來困難",2],["談天說地","漫無邊際地閒聊",1],["說三道四","隨意議論別人",2],["說一不二","說話算數，不更改",2],["笑容可掬","臉上滿是笑容",2],["歡天喜地","形容非常高興",1],["歡聲笑語","歡樂的聲音和笑語",1],["興高采烈","興致很高，情緒熱烈",1],["興致勃勃","興趣十分濃厚",2],["興風作浪","比喻製造事端",3],["喜出望外","遇到意外的喜事而特別高興",2],["喜笑顏開","高興得滿臉笑容",1],["喜怒哀樂","人的各種情緒",1],["悲喜交集","悲傷和歡喜的心情交雜在一起",2],["憂心忡忡","心中憂愁不安",2],["憂國憂民","為國家和人民擔憂",3],["愁眉苦臉","形容憂愁痛苦的表情",2],["痛定思痛","痛苦過後，回想當時的痛苦而警惕",3],["痛心疾首","形容極端痛恨",3],["痛快淋漓","非常痛快，毫無保留",3],["恍然大悟","忽然完全明白了",2],["茅塞頓開","原本閉塞的思路忽然通了",3],["豁然開朗","忽然明白通達",3],["迫不及待","急得不能再等待",2],["刻不容緩","情況急迫，一刻也不能拖延",3],["迎刃而解","問題順利解決",3],["迎頭趕上","奮力追趕，趕上前面的人",2],["接踵而至","人或事物接連到來",3],["連篇累牘","形容篇幅冗長",3],["循序漸進","依照步驟，一步一步前進",2],["循規蹈矩","遵守規矩，不敢逾越",3],["漸入佳境","情況越來越好",3],["由淺入深","從簡單到深入困難",2],["深入淺出","內容很深，講得卻容易明白",3],["深思熟慮","仔細深入地考慮",2],["深謀遠慮","考慮周詳而長遠",3],["細水長流","比喻少量持續不斷",2],["精雕細琢","比喻用心地製作或修改",3],["鬥志昂揚","鬥爭的意志旺盛高昂",2],["國泰民安","國家太平，人民安樂",1],["家喻戶曉","每一家每一戶都知道",2],["老少咸宜","不論老少都適合",2],["男女老少","所有的人",1],["張燈結綵","掛上燈籠，結上彩帶，形容喜慶",2],["福如東海","祝福福氣像東海一樣廣大",2],["壽比南山","祝福長壽",1],["吉星高照","運氣很好，有吉星庇佑",2],["如虎添翼","比喻強者得到助力而更強",2],["如釋重負","像放下沉重的負擔，形容心情輕鬆",2],["如願以償","願望得到實現",1],["如夢初醒","像剛從夢中醒來，忽然明白",2],["如雷貫耳","形容名聲很大",2],["如影隨形","像影子跟著身體一樣緊密",2],["如坐針氈","形容心神不安",2],["如數家珍","像數自家的珍寶一樣熟悉",3],["如履薄冰","比喻處境危險，行事十分謹慎",3],["如沐春風","比喻受到良好的教誨或感化",3],["如出一轍","形容兩者非常相似",3],["似曾相識","好像曾經見過",3],["似是而非","看起來像對的，其實不對",3],["一蹴可幾","一步就能達到目的，形容很容易",3],["一往無前","勇敢地向前衝，毫不退縮",2],["一唱一和","互相呼應配合，多含貶義",2],["二人同心","兩人心意一致，力量強大",2],["三顧茅廬","誠心誠意一再邀請賢才",2],["三思而行","仔細考慮之後再行動",1],["三令五申","再三地告誡和命令",2],["三生有幸","形容非常幸運、難得的緣分",2],["三五成群","三個五個聚在一起",1],["四面楚歌","四面都是敵人，陷入孤立無援",2],["四海為家","到處都能安身，不受地方拘束",2],["四分五裂","分散瓦解，不團結統一",2],["四平八穩","形容說話做事穩當，也指過於保守",2],["五體投地","佩服到極點",2],["五湖四海","泛指全國各地",2],["六親不認","不顧親情，也指待人冷酷無情",3],["七手八腳","許多人一起動手，忙亂不整齊",2],["八仙過海","各自拿出本領，各顯神通",2],["十萬火急","事情非常緊急",1],["千方百計","想盡一切辦法",1],["千絲萬縷","關係錯綜複雜，聯繫緊密",2],["萬馬奔騰","形容聲勢浩大、氣勢壯闊",2],["萬事亨通","做什麼事都順利成功",2],["眼花繚亂","看到繁雜的東西而感到迷亂",2],["眼觀六路","形容機警，各方面都能留意",3],["口服心服","真心誠意地服氣",2],["頭昏腦脹","頭腦昏沉、不清醒",1],["肝膽相照","以真心誠意相待",2],["肝腸寸斷","極度悲傷，像肝腸斷成一寸一寸",2],["腹背受敵","前後都受到敵人攻擊",2],["赤手空拳","手上沒有武器或工具",2],["指手畫腳","一邊說話一邊比手勢，或胡亂指揮",2],["握手言歡","停止爭執，重新和好",2],["拍案叫絕","拍著桌子大聲稱好",2],["摩拳擦掌","形容鬥志高昂、準備大幹一場",2],["捶胸頓足","形容極度悲痛、懊悔",2],["抱頭鼠竄","抱著頭像老鼠般逃走，形容狼狽",2],["披荊斬棘","比喻克服重重困難，開創事業",2],["挺身而出","勇敢地站出來承擔責任",1],["舉案齊眉","比喻夫妻相敬如賓",3],["投桃報李","你送我桃，我就回贈李子，比喻互相贈答",2],["投筆從戎","放下筆桿去當兵",2],["攻其不備","趁對方沒準備時攻擊",2],["攻無不克","進攻沒有攻不下的",2],["退避三舍","主動讓步，避免衝突",2],["進退維谷","進退都陷入困境",3],["隨機應變","根據情況靈活應對",1],["隨心所欲","一切順著自己的心意",1],["隨波逐流","沒有主見，隨著大流走",2],["隨遇而安","不管處在什麼環境都能安然自在",2],["隨口開河","隨便亂說",3],["愚公移山","比喻有恆心毅力，再難的事也能成功",2],["杞人憂天","無謂地憂慮不可能發生的事",2],["刻舟求劍","不知變通，拘泥固執",2],["掩耳盜鈴","自欺欺人，以為別人也不知道",2],["拔苗助長","急於求成，反而壞事",2],["買櫝還珠","取捨不當，捨本逐末",3],["濫竽充數","沒有真本領而混在行列中湊數",2],["南轅北轍","行動與目的相反",2],["紙醉金迷","形容奢侈糜爛的生活",3],["望梅止渴","用空想來安慰自己",2],["完璧歸趙","把東西完好無損地歸還原主",3],["負荊請罪","主動認錯並向對方道歉",2],["臥薪嘗膽","刻苦自勵，立志報仇雪恥",2],["聞雞起舞","有志者及時奮發",2],["囊螢映雪","形容刻苦讀書",3],["懸樑刺股","形容發憤苦讀",3],["鑿壁偷光","形容家貧而勤奮好學",2],["程門立雪","比喻尊敬師長、誠心求學",3],["毛遂自薦","自己推薦自己",2],["膠柱鼓瑟","拘泥成規，不知變通",3],["邯鄲學步","模仿別人不成，反而丟了自己的本領",3],["東施效顰","盲目模仿而適得其反",2],["塞翁失馬","壞事可能變成好事",2],["黔驢技窮","有限的本領已經用完",3],["指鹿為馬","故意顛倒是非黑白",2],["朝三暮四","常常變卦，反覆無常",2],["朝令夕改","政令常常更改，沒有定準",2],["殺雞取卵","貪圖眼前利益而損害長遠利益",2],["竭澤而漁","只顧眼前，不留餘地",3],["唇亡齒寒","關係密切，利害相關",2],["鷸蚌相爭","雙方相持不下，讓第三者得利",3],["螳螂捕蟬","只顧眼前利益而不顧後患",3],["狡兔三窟","比喻藏身處多，便於避禍",3],["兔死狗烹","事成之後就殺害功臣",3],["過河拆橋","達到目的後就把幫助過自己的人拋開",2],["暗度陳倉","暗中進行某種活動",3],["明修棧道","表面上做一件事來掩蓋真正目的",3],["圍魏救趙","攻擊敵方要害來解救盟友",3],["借刀殺人","利用別人的力量去害人",2],["釜底抽薪","從根本上解決問題",2],["欲擒故縱","為了捉住對方，先放鬆一步",3],["反客為主","變被動為主動",3],["打草驚蛇","行動不慎，使對方有所警覺",2],["投鼠忌器","想要打老鼠又怕打壞器物，比喻顧慮多",3],["水滴石穿","力量雖小，持之以恆就能成功",2],["鐵杵成針","只要有恆心，再難的事也能成功",2],["繩鋸木斷","持續努力就能做成大事",3],["積土成山","一點一點累積就能成就大事",2],["半途而廢","事情做到一半就放棄",1],["有始無終","做事有開頭卻沒有結果",2],["善始善終","從頭到尾都做得很好",2],["始亂終棄","先與人交往，後來無情拋棄",3],["前車之鑑","以前人的失敗作為教訓",2],["覆車之戒","前人失敗留下的警惕",3],["防患未然","在災禍發生以前先做預防",2],["未雨綢繆","事先做好準備",2],["居安思危","安定時要想到可能出現的危險",2],["防微杜漸","在壞事剛露頭時就加以制止",3],["曲突徙薪","事先防範災禍",3],["臨渴掘井","事到臨頭才想辦法",3],["臨陣磨槍","事到臨頭才匆忙準備",2],["急功近利","急於求成，貪圖眼前利益",2],["急於求成","想馬上達到目的",2],["欲速不達","求快反而達不到目的",2],["癡心妄想","不可能實現的荒唐想法",2],["夜郎自大","無知而狂妄自大",2],["坐井觀天","眼界狹窄，所見有限",2],["管中窺豹","只看到事物的一部分",3],["盲人摸象","只憑片面了解就下結論",2],["以偏概全","用部分來代替全體",2],["鼠目寸光","看事情只看到眼前一點",2],["胸無點墨","肚子裡沒有什麼學問",3],["不學無術","沒有學問，也沒有本領",2],["孤陋寡聞","見聞狹窄、學識淺薄",2],["淺嘗輒止","稍微試試就停止",3],["走馬觀花","匆匆瀏覽，不深入了解",2],["囫圇吞棗","讀書不加思考，籠統接受",2],["食古不化","學了古代知識不會靈活運用",3],["死記硬背","不求理解，只是強行背誦",2],["因循守舊","沿襲老辦法，不肯改變",2],["故步自封","安於現狀，不求進步",2],["安於現狀","滿足於目前的狀況",1],["抱殘守缺","守著陳舊的東西不肯改變",3],["固執己見","堅持自己的意見不肯改變",1],["剛愎自用","固執自負，不聽別人意見",3],["自以為是","認為自己的看法都正確",2],["自命不凡","自以為了不起",2],["自視甚高","對自己評價很高",2],["自吹自擂","自己誇耀自己",2],["自慚形穢","因自己不如人而感到羞愧",3],["妄自菲薄","毫無根據地看輕自己",3],["妄自尊大","狂妄地自以為了不起",3],["驕傲自滿","自以為了不起，不肯再進步",1],["目空一切","什麼都看不起",2],["盛氣凌人","傲慢的氣勢壓人",2],["趾高氣揚","得意忘形，神氣十足",2],["得意忘形","因高興而失去常態",2],["揚眉吐氣","擺脫委屈後的暢快得意",2],["春風滿面","臉上充滿喜悅的神色",2],["喜形於色","內心高興表現在臉上",2],["眉開眼笑","高興得眉眼舒展",1],["眉飛色舞","形容得意或興奮的神情",2],["捧腹大笑","笑得抱著肚子",1],["啼笑皆非","哭也不是笑也不是，處境尷尬",2],["哭笑不得","哭不好笑也不好，不知如何是好",1],["淚流滿面","眼淚流滿了臉",1],["痛哭流涕","傷心地大聲哭泣",2],["潸然淚下","無聲流淚的樣子",3],["欲哭無淚","想哭卻哭不出來，形容極度悲痛",2],["悲痛欲絕","悲傷到了極點",2],["黯然神傷","心情沮喪、神情憂愁",3],["垂頭喪氣","情緒低落、無精打采",1],["萎靡不振","精神頹廢，提不起勁",2],["意志消沉","鬥志低落，心情沮喪",2],["一蹶不振","遭受一次挫折就再也振作不起來",2],["心如死灰","心情冷淡，毫無生氣",3],["憂心如焚","憂愁焦急，像火燒一樣",2],["愁腸百結","心中憂愁，糾結不解",3],["坐立不安","心神不寧，站著坐著都不安穩",1],["忐忑不安","心神不定",2],["提心吊膽","形容擔憂害怕",1],["膽戰心驚","形容非常害怕",2],["毛骨悚然","形容非常恐懼",2],["不寒而慄","並不寒冷卻發抖，形容極度恐懼",3],["魂飛魄散","形容受到極大驚嚇",3],["大驚失色","非常驚恐，臉色都變了",2],["驚魂未定","驚嚇後尚未平靜",2],["惶恐不安","恐慌、不安",2],["安之若素","遇到不順利的事也像平常一樣處之泰然",3],["悠然自得","悠閒舒適、自得其樂",2],["逍遙自在","無拘無束，自由快活",2],["閒雲野鶴","比喻悠閒自在、不受拘束的人",3],["世外桃源","與世隔絕、環境優美安寧的地方",2],["春蠶到死","比喻奉獻到最後一刻",3],["鞠躬盡瘁","竭盡心力，不辭勞苦",2],["任勞任怨","不怕辛苦，也不怕埋怨",2],["埋頭苦幹","專心致志地努力工作",2],["廢寢忘食","專心致力，連睡覺吃飯都忘了",2],["披星戴月","形容旅途辛苦或早出晚歸",2],["櫛風沐雨","不避風雨，形容辛苦奔波",3],["風餐露宿","形容旅途或野外生活的艱苦",2],["跋山涉水","翻山越嶺，渡河過水",2],["長途跋涉","走很遠的路，旅途辛苦",2],["千里之行","遠大的目標要從近處開始",3],["登高望遠","站得高看得遠",2],["高瞻遠矚","眼光遠大",2],["遠見卓識","遠大的見識與高明的主張",3],["未卜先知","事先就能預測",2],["料事如神","預料事情非常準確",2],["運籌帷幄","在後方策劃作戰方略",3],["決勝千里","在遠處指揮而取得勝利",3],["閉門造車","不顧外界實際，憑空想像做事",2],["閉關自守","封閉自己，不與外界往來",3],["閉目塞聽","對外界不聞不問",3],["置若罔聞","放在一邊，好像沒聽見",3],["充耳不聞","塞住耳朵不聽",2],["視而不見","看了卻當作沒看見",2],["熟視無睹","雖然經常看見，卻像沒看見",3],["漠不關心","冷淡而不關心",2],["袖手旁觀","置身事外，不去幫忙",1],["隔岸觀火","對別人的危難採取旁觀態度",3],["見死不救","看見別人快死卻不救助",2],["落井下石","趁人危難時加以打擊",2],["禍不單行","不幸的事常常接連發生",2],["福無雙至","好事不會接連到來",3],["否極泰來","壞運到了盡頭，好運就來了",2],["時運不濟","運氣不好",2],["命途多舛","命運坎坷，遭遇多災難",3],["禍從天降","災禍突然從天上掉下來",2],["無妄之災","意外的災禍",3],["飛來橫禍","突然降臨的災禍",2],["旦夕禍福","禍福在很短時間內就會發生",3],["轉禍為福","把災禍轉變成福氣",2],["吉人天相","好人會得到上天的保佑",2],["洪福齊天","福氣大得像天一樣",2],["福星高照","有福氣的星星照耀，比喻運氣極好",2],["鴻運當頭","好運降臨",2],["財源廣進","賺錢的來源很多",1],["生意興隆","買賣發達、顧客很多",1],["門庭若市","門前像市場般熱鬧",2],["門可羅雀","門前冷清得可以張網捕鳥",3],["冷冷清清","沒有人氣、很安靜",1],["人去樓空","人走了房子空了",2],["物是人非","東西還在，人卻不同了",2],["人面桃花","懷念不能再見的人",3],["睹物思人","看見東西想起人",2],["觸景生情","看到景物引起感觸",2],["情景交融","感情與景色融為一體",3],["借景抒情","藉著描寫景物表達感情",3],["寓情於景","把感情寄託在景物裡",3],["文情並茂","文章感情豐富、文字優美",2],["字字珠璣","每個字都像珍珠一樣珍貴",3],["下筆有神","寫文章靈感豐沛",3],["一字千金","文章精妙，一字可值千金",2],["入木三分","形容見解深刻或書法有力",2],["洛陽紙貴","著作廣受歡迎，大家爭相傳抄",3],["愛不忍釋","喜愛得捨不得放手",2],["手不釋卷","書本不離手，形容勤學",2],["開卷有益","讀書總有好處",2],["書山有路","只要努力就能攀登學問高峰",3],["寸陰是競","珍惜每一點時間",3],["光陰荏苒","時間慢慢流逝",3],["歲月如流","時光像流水一樣流逝",2],["彈指之間","形容時間極短",3],["轉瞬即逝","轉眼就消失",2],["稍縱即逝","時機很容易錯過",2],["曇花一現","美好的事物出現短暫",2],["過眼雲煙","很快就消失的事物",2],["鏡花水月","虛幻而不能實現的事物",3],["空中樓閣","沒有基礎、不切實際的事物",2],["南柯一夢","一場空歡喜",3],["黃粱一夢","美好的願望破滅",3],["一枕黃粱","比喻榮華富貴像夢一樣虛幻",3],["夢寐以求","做夢都想得到",2],["魂牽夢縈","思念牽掛到極點",3],["朝思暮想","早晚都在想念",2],["念念不忘","心裡始終惦記著",1],["牽腸掛肚","非常擔心掛念",2],["想入非非","思想脫離實際，胡思亂想",2],["浮想聯翩","許多想像接連湧現",3],["思前想後","反覆考慮",1],["苦思冥想","絞盡腦汁地思考",2],["冥思苦想","深沉地思索",2],["絞盡腦汁","費盡心思思考",2],["醍醐灌頂","得到啟發，頓時領悟",3],["當頭棒喝","使人警醒的批評或提醒",3],["振聾發聵","喚醒糊塗的人",3],["發人深省","啟發人深入思考",2],["引人入勝","吸引人進入美妙境界",2],["津津有味","興趣濃厚的樣子",1],["津津樂道","很有興趣地談論",2],["流連忘返","沉迷其中，捨不得離開",2],["樂不思蜀","在新環境中非常快樂而不想回去",2],["依依不捨","捨不得分開",1],["戀戀不捨","十分留戀、不願離去",2],["難捨難分","關係親密，不願分離",2],["一見如故","初次見面就像老朋友一樣",2],["一見傾心","第一次見面就喜歡上",3],["志同道合","志趣和理想相同",2],["莫逆之交","情投意合、無所抵觸的好友",3],["刎頸之交","可以同生共死的好友",3],["管鮑之交","比喻友情深厚",3],["忘年之交","不計年齡差距結成的朋友",3],["患難之交","共同經歷困難而結成的朋友",2],["酒肉朋友","只在一起吃喝玩樂的朋友",2],["狐朋狗友","品行不好的朋友",2],["素昧平生","向來不認識",3],["萍水相逢","不相識的人偶然相遇",2],["不期而遇","沒有約定而意外相遇",2],["狹路相逢","在狹窄的路上相遇，仇人相遇難以避開",3],["冤家路窄","仇人偏偏容易碰面",3],["勢不兩立","雙方矛盾無法並存",2],["一觸即發","事態非常緊張，隨時會爆發",2],["箭在弦上","事情已到不得不做的地步",3],["迫在眉睫","形容事情非常急迫",2],["燃眉之急","像火燒眉毛一樣緊急的事",3],["威風凜凜","氣勢威嚴，令人敬畏",2],["氣宇軒昂","儀表堂堂，精神飽滿",3],["器宇不凡","氣度與風範不平凡",3],["英姿颯爽","姿態英俊威武",3],["風度翩翩","舉止瀟灑優雅",2],["儀表堂堂","外表端正莊重",2],["相貌堂堂","容貌端正大方",2],["眉清目秀","容貌清秀俊美",2],["唇紅齒白","形容容貌俊美",2],["亭亭玉立","形容女子身材修長美好",2],["婀娜多姿","姿態柔軟美好",3],["沉魚落雁","形容女子容貌極美",3],["閉月羞花","形容女子容貌美麗",3],["國色天香","形容女子容貌極為出眾",3],["傾國傾城","形容女子容貌絕美",3],["天生麗質","天生就長得美麗",2],["楚楚動人","姿態嬌美惹人憐愛",3],["風姿綽約","姿態柔美可愛",3],["濃妝豔抹","化著很濃的妝",2],["素面朝天","不化妝的臉",3],["蓬頭垢面","頭髮散亂，臉面骯髒",2],["衣衫襤褸","衣服破爛不堪",2],["衣冠楚楚","穿戴整齊漂亮",2],["衣錦還鄉","富貴後穿著漂亮衣服回家鄉",2],["錦衣玉食","穿華美衣服吃精美食物，形容生活奢華",2],["粗茶淡飯","簡單樸素的飲食",1],["家徒四壁","家裡窮得只剩四面牆",2],["一貧如洗","窮得什麼都沒有",2],["囊空如洗","口袋裡沒有一文錢",3],["捉襟見肘","形容生活困窘，顧此失彼",3],["入不敷出","收入不夠開支",2],["揮金如土","花錢像泥土一樣隨便",2],["一擲千金","形容出手大方，花錢豪爽",2],["富甲一方","在一個地方最富有",2],["腰纏萬貫","形容非常富有",3],["財大氣粗","有錢而說話氣派很大",2],["富可敵國","財富多到可以和國家相比",2],["為富不仁","有錢卻不做善事",3],["貧賤不移","處境貧困也不改變節操",3],["清心寡慾","心境清靜，慾望很少",2],["兩袖清風","比喻為官清廉",2],["廉潔奉公","清廉自持，一心為公",2],["公正無私","處事公平，沒有私心",1],["大義滅親","為了正義而不徇私情",2],["剛正不阿","剛強正直，不逢迎權勢",3],["正氣凜然","剛正的氣概令人敬畏",2],["浩然正氣","宏大而剛直的精神",3],["光明磊落","胸懷坦蕩，沒有私心",2],["襟懷坦白","心胸開闊，行為光明正大",3],["胸懷坦蕩","心胸寬廣，沒有私念",2],["問心無愧","捫心自問沒有慚愧",2],["俯仰無愧","無論對天對人都沒有可慚愧的",3],["堂而皇之","莊嚴大方，也指表面上光明正大",3],["名副其實","名聲與實際相符",2],["名不虛傳","名聲確實不是虛假的",2],["名聞遐邇","名聲遠播",3],["膾炙人口","詩文受到眾人讚美傳誦",3],["流芳百世","好名聲流傳後世",2],["遺臭萬年","壞名聲永遠流傳",2],["聲名狼藉","名聲極壞",2],["臭名昭著","壞名聲眾人皆知",2],["惡貫滿盈","罪惡累積得已到盡頭",3],["罪大惡極","罪行極其嚴重",2],["十惡不赦","罪惡極大，不可饒恕",3],["罄竹難書","罪行多得寫不完",3],["窮凶極惡","極其凶狠殘暴",3],["喪心病狂","喪失理智，言行殘暴荒謬",3],["傷天害理","做事殘忍，違背良心",2],["作惡多端","做了很多壞事",2],["無惡不作","什麼壞事都做",2],["胡作非為","任意做壞事",2],["橫行霸道","蠻橫無理，欺壓人民",2],["欺世盜名","欺騙世人，竊取名譽",3],["沽名釣譽","用手段謀取名譽",3],["招搖撞騙","假借名義騙人",3],["坑蒙拐騙","用各種手段欺騙",3],["弄虛作假","用假的東西欺騙人",2],["虛張聲勢","假裝強大來嚇唬人",2],["裝腔作勢","故意做作來引人注意",2],["故弄玄虛","故意玩弄花樣使人迷惑",3],["欲蓋彌彰","想掩蓋卻暴露得更明顯",3],["不打自招","沒有被逼問就自己招出",2],["原形畢露","真面目完全暴露",2],["真相大白","事情真相完全明白",2],["露出馬腳","不小心暴露了真相",2],["昭然若揭","真相明顯得像被揭開一樣",3],["有目共睹","大家都親眼看見",2],["眾所周知","大家都知道",1],["路人皆知","連路上的人都知道",2],["人盡皆知","所有人都知道",1],["盡人皆知","每個人都知道",3],["無人不曉","沒有人不知道",1],["開誠布公","坦白誠懇，公開表達想法",3],["坦誠相見","真心誠意地對待",2],["推心置腹","以真心對待別人",2],["推誠相見","以誠意待人",3],["披肝瀝膽","比喻忠誠、坦誠相待",3],["赤膽忠心","非常忠誠",2],["忠心耿耿","非常忠誠",1],["精忠報國","盡忠誠心報效國家",2],["盡忠職守","竭盡忠誠，堅守崗位",2],["恪盡職守","謹慎認真地盡自己的責任",3],["兢兢業業","認真謹慎，一絲不苟",2],["勤勤懇懇","勤奮踏實",1],["腳踏實地","做事踏實認真",1],["實至名歸","有真實本領，自然得到名譽",2],["當之無愧","完全承受得起而不覺得慚愧",2],["受之無愧","接受時心中毫無慚愧",3],["貨真價實","貨品真實，價格公道",2],["物超所值","所得到的比付出的更有價值",2],["價廉物美","價錢便宜，品質又好",2],["質優價廉","品質優良，價格便宜",2],["童叟無欺","不欺騙兒童或老人，買賣公平",3],["琳琅滿目","美好的東西很多",2],["應有盡有","應該有的都有",1],["包羅萬象","內容豐富，什麼都有",2],["洋洋大觀","事物豐富、多得令人讚歎",3],["蔚為大觀","盛大而壯觀",3],["別開生面","開創新的風格或形式",2],["別出心裁","有獨特的新構思",2],["獨樹一幟","自成一派，與眾不同",2],["獨闢蹊徑","另外開創新路",3],["標新立異","提出與眾不同的見解",2],["革故鼎新","去除舊的、建立新的",3],["除舊布新","去掉舊的，換上新的",2],["脫胎換骨","徹底改變，成為新人",3],["改頭換面","只改外貌而本質不變",2],["洗心革面","徹底悔改，重新做人",3],["改過自新","改正錯誤，重新做人",1],["浪子回頭","行為不良的人改邪歸正",2],["痛改前非","徹底改正以前的錯誤",2],["知過必改","知道錯就改正",2],["從善如流","樂於接受別人的正確意見",3],["虛懷若谷","心胸謙虛，像山谷般能容納",3],["謙虛謹慎","不自滿，處事小心",1],["謙謙君子","謙虛有禮的人",2],["博採眾長","廣泛吸取各家優點",3],["取長補短","吸取別人長處來彌補自己不足",2],["見賢思齊","看到賢人就想與他一樣",3],["擇善而從","選擇好的而依從",3],["所向披靡","力量所到之處，敵人全部潰敗",3],["所向無敵","沒有任何對手能抵擋",2],["銳不可當","氣勢強盛，無法抵擋",3],["氣勢洶洶","氣勢兇猛的樣子",2],["氣勢磅礴","氣勢雄偉壯大",3],["聲勢浩大","氣勢盛大、規模宏偉",2],["排山倒海","氣勢強大，像要推倒山、翻騰海",2],["石破天驚","聲音或事物極為驚人",3],["氣吞山河","氣勢大得足以吞沒山河",3],["氣貫長虹","氣勢像彩虹橫貫天空",3],["豪情壯志","雄壯的情懷與志向",2],["壯志未酬","遠大的理想尚未實現",3],["鴻鵠之志","遠大的志向",3],["雄心壯志","遠大的抱負",2],["志在四方","志向遠大，不侷限於一地",3],["胸懷大志","心中有遠大的志向",2],["大展宏圖","充分實現遠大的計畫",2],["前程似錦","前途像錦繡一樣美好",2],["鵬程萬里","比喻前途遠大",2],["一飛沖天","一旦成功就驚人地上升",3],["青雲直上","地位迅速提高",3],["步步高昇","職位或事業逐步上升",2],["扶搖直上","迅速上升",3],["蒸蒸日上","事業一天天興旺",2],["欣欣向榮","草木茂盛，比喻事業蓬勃發展",2],["方興未艾","事物正在發展，還沒到盡頭",3],["如日中天","像太陽升到天空正中，比喻興盛",2],["日薄西山","比喻衰老或衰敗將要滅亡",3],["每況愈下","情況越來越壞",3],["一落千丈","地位或景況大幅下降",2],["江郎才盡","才思枯竭",3],["後繼無人","沒有人接續事業",2],["青黃不接","新舊替換之間缺乏",3],["英雄輩出","傑出人物不斷出現",2],["群英薈萃","傑出人物聚集在一起",3],["藏龍臥虎","隱藏著人才",2],["卓爾不群","才德超出一般人",3],["出類拔萃","超出同類之上",2],["獨佔鰲頭","占首位或第一名",2],["名列前茅","名次排在前面",2],["首屈一指","排名第一，最為突出",2],["無出其右","沒有人能超過他",3],["首當其衝","最先受到攻擊或影響",3],["舉不勝舉","數也數不完",3],["比比皆是","到處都是",2],["屢見不鮮","常常見到，不新奇",2],["司空見慣","常常看見，不覺得奇怪",3],["習以為常","成為習慣而覺得平常",1],["見怪不怪","看到奇怪的事不覺得奇怪",2],["截然不同","界線分明，完全不一樣",2],["迥然不同","差別很大",3],["天壤之別","像天和地一樣差別極大",2],["判若兩人","前後表現差別大，像換了一個人",2],["霄壤之別","差距極大",3],["相形見絀","相互比較下顯得不足",3],["大相徑庭","相差很遠",3],["答非所問","回答的不是所問的內容",2],["文不對題","文章內容與題目不相符",2],["顛三倒四","說話做事沒有條理",2],["詞不達意","言詞不能表達本意",2],["言之無物","說話或文章沒有實質內容",2],["空談誤國","只說大話而貽誤國家",3],["夸夸其談","說話浮誇、不切實際",3],["誇誇其談","說大話、浮誇空談",2],["信口雌黃","不顧事實隨口亂說",3],["胡說八道","沒有根據亂說",1],["一派胡言","全是胡說",2],["危言聳聽","故意說些嚇人的話使人驚疑",3],["聳人聽聞","故意誇大，使人震驚",3],["造謠生事","編造謠言製造事端",2],["流言蜚語","沒有根據的傳言與誹謗",3],["空穴來風","事出有因，也指毫無根據的傳言",3],["捕風捉影","沒有事實根據地亂說",2],["添油加醋","說話時加上許多誇大的內容",2],["繪聲繪色","描寫生動逼真",2],["栩栩如生","形象生動逼真",2],["惟妙惟肖","形容模仿或描寫得非常逼真",3],["維妙維肖","形容描摹或模仿得十分逼真",3],["呼之欲出","人像畫得極逼真",3],["躍然紙上","形容描寫生動逼真",3],["錦上添花","美好的事物再增添光彩",2],["天作之合","天生的好配偶",2],["郎才女貌","男子有才華，女子有美貌",2],["才子佳人","有才學的男子與美貌的女子",2],["琴瑟和鳴","夫妻感情和諧",3],["鸞鳳和鳴","夫妻和諧美滿",3],["比翼雙飛","夫妻恩愛，形影不離",2],["形影不離","像身體和影子一樣分不開",1],["如膠似漆","感情深厚，難分難捨",2],["情意綿綿","感情深厚、纏綿不斷",2],["海誓山盟","對天地發誓，表示愛情堅定不變",2],["地老天荒","時間極長久",3],["永結同心","永遠心意相通",2],["早生貴子","祝賀新婚，希望早生孩子",1],["兒孫滿堂","子孫眾多，家庭興旺",2],["子孫滿堂","兒孫很多",2],["四世同堂","四代人住在一起",2],["天倫之樂","家人團聚的快樂",2],["含飴弄孫","含著糖逗弄孫子，形容老人享受天倫之樂",3],["承歡膝下","在父母身邊侍奉盡孝",3],["孝悌忠信","孝順父母、友愛兄弟、忠誠守信",3],["反哺之恩","子女長大後報答父母養育之恩",3],["飲水思源","喝水時想到水的來源，比喻不忘本",2],["感恩圖報","感謝恩情，設法報答",2],["恩重如山","恩情深重像山一樣",2],["結草銜環","比喻感恩報德至死不忘",3],["湧泉相報","得到一點恩惠，要用大量回報",3],["以德報怨","用恩德回報怨恨",3],["以怨報德","用怨恨回報恩惠",3],["忘恩負義","忘記別人的恩惠，做出背信的事",2],["恩將仇報","用仇恨回報恩惠",2],["背信棄義","違背信用，不守道義",3],["言而無信","說話不算數",1],["君子一言","有德的人說話算數",3],["一言九鼎","話語的分量極重",3],["言出必行","說了就一定做到",2],["信誓旦旦","誓言誠懇可信",3],["斬釘截鐵","形容說話做事堅決果斷",2],["乾淨俐落","動作敏捷，做事不拖泥帶水",2],["當機立斷","在關鍵時刻立刻決定",2],["優柔寡斷","做事猶豫，沒有決斷",2],["猶豫不決","拿不定主意",1],["遲疑不決","猶豫不定，不能決定",2],["瞻前顧後","考慮過多，猶豫不決",2],["畏首畏尾","膽小怕事，顧慮重重",2],["縮手縮腳","不敢放手去做",2],["裹足不前","有所顧慮，不敢向前",3],["望而卻步","看見危險或困難就退縮",2],["臨陣脫逃","面對戰事時臨陣逃走",2],["落荒而逃","戰敗後逃入荒野",3],["潰不成軍","軍隊被打得散亂，不成隊伍",3],["丟盔棄甲","形容戰敗後狼狽逃走",3],["全軍覆沒","軍隊全部被消滅",2],["片甲不留","全部被消滅，沒有剩下",3],["血流成河","形容殺傷慘重",3],["屍橫遍野","戰場上陣亡的人很多",3],["生靈塗炭","人民陷於苦難之中",3],["流離失所","生活無依，到處流浪",2],["顛沛流離","生活困苦，到處流浪",3],["背井離鄉","離開家鄉在外生活",2],["安家落戶","在新地方定居下來",2],["豐衣足食","衣食豐足",1],["五穀豐登","各種農作物都豐收",2],["六畜興旺","各種家畜都興旺",3],["國富民強","國家富足、人民強盛",2],["民不聊生","人民生活困苦，難以維持",3],["哀鴻遍野","災民流離失所，處處悲哀",3],["餓殍遍野","到處是餓死的人",3],["斗轉星移","時序變遷，季節更替",3],["滄海橫流","比喻社會動盪不安",3],["風雨飄搖","形容局勢動盪不穩",3],["風雨如晦","天氣昏暗，形容社會黑暗",3],["烏雲密布","天空佈滿黑雲",1],["晴空萬里","天氣晴朗，天空無雲",1],["碧空如洗","天空青藍，像洗過一樣",2],["雲蒸霞蔚","雲霞聚集，色彩絢麗",3],["煙雲過眼","像煙雲一樣很快消失",3],["霞光萬道","朝霞散發出萬道光芒",2],["旭日東昇","早晨的太陽從東方升起",2],["夕陽西下","太陽從西邊落下",1],["日落西山","太陽落到西邊的山後",1],["月朗星稀","月光明亮，星星稀少",2],["皓月當空","明亮的月亮高掛天空",2],["星羅棋布","像星星和棋子般分布很廣",3],["繁星點點","滿天星星閃爍",1],["銀河倒瀉","形容瀑布或大雨如同天河倒下",3],["傾盆大雨","雨下得又大又急",2],["滂沱大雨","雨勢很大",2],["細雨綿綿","小雨連續不斷",1],["狂風暴雨","強烈的風與大雨",1],["電閃雷鳴","閃電和雷聲交加",1],["天寒地凍","天氣非常寒冷",1],["寒風刺骨","冷風凍得讓人刺痛",2],["滴水成冰","形容天氣極冷",2],["酷暑難當","夏天炎熱難以忍受",2],["烈日炎炎","太陽猛烈，天氣酷熱",1],["揮汗如雨","汗水像雨一樣多",2],["汗流浹背","汗水濕透了衣背",2],["大汗淋漓","汗水不斷往下流",2],["清風徐來","涼風慢慢吹來",2],["和風細雨","溫和的風與細小的雨",2],["惠風和暢","春風和煦舒暢",3],["春意盎然","春天的氣息濃厚",1],["春色滿園","春天的景色充滿園中",1],["百花爭豔","各種花競相開放",1],["姹紫嫣紅","各色花朵嬌豔美麗",3],["繽紛多彩","色彩豐富多樣",2],["爭奇鬥豔","各種花卉比賽美麗",2],["含苞待放","花蕾將要開放",2],["花開富貴","祝福富貴吉祥",1],["綠樹成蔭","綠色樹木形成一片蔭涼",1],["鬱鬱蔥蔥","草木茂盛翠綠",2],["草木茂盛","花草樹木長得很盛",1],["蒼松翠柏","常綠的松柏",3],["松柏常青","松樹柏樹永遠翠綠",2],["歲寒三友","松、竹、梅三種植物",3],["傲雪凌霜","不畏風雪",3],["空谷幽蘭","山谷裡的蘭花，比喻高潔的人",3],["蘭桂齊芳","稱讚子孫都有成就",3],["梅開二度","比喻事情再次成功",2],["紅杏出牆","比喻春意盎然",3],["落英繽紛","花瓣紛紛飄落",3],["落花流水","形容殘春景象，或指被打得慘敗",2],["桃紅柳綠","桃花紅，柳葉綠，形容春天景色",2],["柳絮飄飛","柳樹種子隨風飛舞",2],["燕語呢喃","燕子細細的叫聲",3],["鶯歌燕舞","形容春天的景象或太平興旺",2],["黃鶯出谷","比喻歌聲美妙或新人出頭",3],["蜂擁而至","像蜜蜂一樣一起湧來",2],["蝶舞蜂喧","蝴蝶飛舞蜜蜂喧鬧，形容春天",3],["龍潭虎穴","比喻非常危險的地方",3],["虎穴龍潭","比喻危險的地方",3],["猛虎下山","比喻氣勢兇猛",2],["養虎遺患","縱容壞人而留下後患",3],["狼吞虎嚥","吃東西又猛又急",2],["狼心狗肺","形容心腸狠毒",2],["狼狽為奸","互相勾結做壞事",2],["狼狽不堪","窘迫困頓的樣子",2],["引狼入室","把壞人招進家中",3],["豺狼當道","壞人當權",3],["虎落平陽","強者失勢而受欺",3],["鷹視狼步","形容人殘暴貪婪",3],["雄鷹展翅","比喻有大志向，展現抱負",2],["鵬飛萬里","比喻前程遠大",3],["鳳凰于飛","比喻夫妻和美",3],["鳳鳴朝陽","比喻賢才遇到好時機",3],["孔雀開屏","孔雀展開美麗的尾羽",2],["鶴髮童顏","頭髮白而面色紅潤，形容老人健康",3],["老驥伏櫪","年老仍有雄心壯志",3],["駟馬難追","說出的話無法收回",3],["萬馬齊喑","比喻社會沉悶，無人敢發言",3],["害群之馬","危害集體的人",2],["懸崖勒馬","到了危險邊緣及時醒悟",2],["走馬燈花","比喻事物更換迅速",3],["牛刀小試","初次小小地展露才能",3],["殺雞儆猴","懲罰一人來警告其他人",3],["雞鳴狗盜","微不足道的本領或行為",3],["雞毛蒜皮","比喻瑣碎小事",2],["猴年馬月","不知何時，指遙遠的將來",3],["羊入虎口","比喻處境非常危險",3],["歧路亡羊","方向太多，容易迷失方向",3],["順手牽羊","趁機拿走別人的東西",2],["肥羊入虎","弱者陷入危險中",3],["蛇蠍心腸","形容心腸狠毒",3],["杯弓蛇影","因疑神疑鬼而自相驚擾",2],["打蛇隨棍","順著對方的話做事",3],["魚龍混雜","好人壞人混在一起",2],["魚游釜中","比喻處境極其危險",3],["漏網之魚","沒有被抓到的壞人",3],["緣木求魚","方法不對，不可能達到目的",2],["臨淵羨魚","只空想而不付諸行動",3],["魚水之歡","夫妻和睦的親密感情",3]];
+</script>
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   成語接龍 — 遊戲主程式
+   結構：
+     1. 小工具與全域錯誤攔截      6. 關卡與模式設定
+     2. Lucide 風線條圖示（1.8px） 7. 畫面：首頁／闖關／圖鑑／我的
+     3. 本機存檔                   8. 遊戲本體（棋盤、字庫、提示、計時）
+     4. 音效與震動（WebAudio 合成） 9. 成就
+     5. 題庫與出題（可重現的亂數） 10. PWA：安裝、離線、更新提示
+   全部資料都存在使用者的瀏覽器（localStorage），無須後端，可完全離線遊玩。
+   ═══════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  /* ═════ 1. 小工具與全域錯誤攔截 ═════ */
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  function mk(tag, cls) { var e = document.createElement(tag); if (cls) e.className = cls; return e; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function clock(sec) { sec = Math.max(0, Math.floor(sec)); return pad(Math.floor(sec / 60)) + ':' + pad(sec % 60); }
+  var reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /** 錯誤統一回報：只在畫面上提示，不讓遊戲中斷。 */
+  function report(err) {
+    try { if (window.console) console.error(err); toast('發生小狀況，已自動復原'); } catch (e) { /* 忽略 */ }
+  }
+  /** 包裝事件處理函式，任何例外都會被攔截。 */
+  function safe(fn) { return function () { try { return fn.apply(this, arguments); } catch (e) { report(e); } }; }
+  window.addEventListener('error', function (e) { report(e.error || e.message); });
+  window.addEventListener('unhandledrejection', function (e) { report(e.reason); });
+
+  function todayKey() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function dayNum(key) { var p = key.split('-').map(Number); return Math.round(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000); }
+  function dateLabel() { var d = new Date(); return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; }
+
+  var toastTimer;
+  function toast(msg) {
+    var t = $('#toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2000);
+  }
+
+  /* ═════ 2. Lucide 風線條圖示（stroke-width 1.8、圓角端點、單色、無填色） ═════ */
+  var ICONS = {
+    house: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+    user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+    heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+    bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+    undo: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+    skip: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    left: '<path d="m15 18-6-6 6-6"/>',
+    right: '<path d="m9 18 6-6-6-6"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+    vol: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
+    mute: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>',
+    download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+    timer: '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+    infinity: '<path d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8"/>',
+    calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+    trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+    lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+    map: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
+    award: '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',
+    trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+    help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+    zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+    phone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+    vibrate: '<path d="m2 8 2 2-2 2 2 2-2 2"/><path d="m22 8-2 2 2 2-2 2 2 2"/><rect width="8" height="14" x="8" y="5" rx="1"/>',
+    swords: '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/>',
+    flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>',
+    wifi: '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.42" x2="8.59" y1="6.51" y2="10.49"/>',
+    send: '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
+    arR: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+    arD: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+    arDR: '<path d="M7 7l10 10"/><path d="M17 7v10H7"/>',
+    arDL: '<path d="M17 7 7 17"/><path d="M17 17H7V7"/>',
+    palette: '<circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>'
+  };
+  function ic(name, size) {
+    size = size || 22;
+    return '<svg class="ic" xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICONS[name] || '') + '</svg>';
+  }
+  function hydrateIcons(root) {
+    $$('[data-ic]', root).forEach(function (e) { e.innerHTML = ic(e.dataset.ic, +e.dataset.s || 22); });
+  }
+  function starsHtml(n, max, size) {
+    var h = '<span class="stars" aria-label="' + n + ' 顆星">';
+    for (var i = 0; i < max; i++) h += '<span class="st' + (i < n ? ' on' : '') + '">' + ic('star', size || 16) + '</span>';
+    return h + '</span>';
+  }
+
+  /* ═════ 3. 本機存檔（localStorage 不可用時退回記憶體，遊戲照常運作） ═════ */
+  var KEY = 'idiomChain.pwa.v1', memStore = null;
+  function defaults() {
+    return {
+      level: 1,                       // 目前已解鎖到第幾關
+      stars: {},                      // { 關卡: 星數 }
+      score: 0,                       // 累計得分
+      words: {},                      // 已收錄成語 { 成語: 1 }
+      recent: [],                     // 最近出過題的成語（由舊到新），隨機模式會避開它們
+      daily: { date: '', done: false, stars: 0 },
+      streak: 0, maxStreak: 0, lastDaily: '',
+      best: { timed: 0, endless: 0 },
+      vs: { w: 0, l: 0, d: 0, best: 0, set: { level: 1, size: 7, first: 'you', limit: 0 } },   // AI 對戰：戰績與上次的設定
+      ach: {}, flags: {}, solved: 0,
+      set: { sound: true, vib: true, theme: 'night' }
+    };
+  }
+  function loadData() {
+    var o = null, d = defaults();
+    try { o = JSON.parse(localStorage.getItem(KEY)); } catch (e) { o = memStore; }
+    if (o && typeof o === 'object') {
+      Object.keys(d).forEach(function (k) {
+        if (o[k] === undefined || o[k] === null) return;
+        if (typeof d[k] === 'object') d[k] = Object.assign(d[k], o[k]); else d[k] = o[k];
+      });
+    }
+    return d;
+  }
+  function saveData() {
+    memStore = D;
+    try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { /* 無痕模式等情況：僅保留在記憶體 */ }
+  }
+  var D = loadData();
+
+  /* ═════ 4. 音效與震動 ═════ */
+  var AC = null;
+  function actx() {
+    if (AC === false) return null;
+    try {
+      if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === 'suspended') AC.resume();
+      return AC;
+    } catch (e) { AC = false; return null; }
+  }
+  function tone(freq, at, dur, type, vol) {
+    var c = actx(); if (!c) return;
+    var t = c.currentTime + (at || 0), o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.1, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  var SFX = {
+    tap: function () { tone(660, 0, .07, 'sine', .07); },
+    place: function () { tone(520, 0, .09, 'triangle', .09); tone(780, .04, .1, 'sine', .05); },
+    bad: function () { tone(180, 0, .22, 'sawtooth', .06); tone(140, .1, .25, 'sawtooth', .05); },
+    hint: function () { tone(880, 0, .12, 'sine', .07); tone(1175, .09, .16, 'sine', .06); },
+    win: function () { [523, 587, 659, 784, 880, 1047].forEach(function (f, i) { tone(f, i * .09, .5, 'triangle', .09); }); tone(262, 0, .9, 'sine', .06); },
+    ok: function () { tone(659, 0, .15, 'triangle', .08); tone(988, .1, .25, 'triangle', .08); },
+    over: function () { [392, 330, 262].forEach(function (f, i) { tone(f, i * .16, .4, 'sine', .09); }); },
+    star: function () { tone(1047, 0, .3, 'sine', .07); tone(1568, .06, .4, 'sine', .05); }
+  };
+  function sfx(name) { if (D.set.sound) { try { SFX[name](); } catch (e) { /* 忽略 */ } } }
+  function vib(ms) { if (D.set.vib && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* 忽略 */ } } }
+
+  /* ═════ 5. 題庫與出題 ═════ */
+  // IDIOMS 由建置腳本注入：[[成語, 解釋, 難度 1~3], ...]
+  var WORDS = IDIOMS.map(function (r) { return { w: r[0], m: r[1], d: r[2] }; });
+  var MAP = {};
+  WORDS.forEach(function (o) { MAP[o.w] = o; });
+
+  /** 以字串為種子的亂數（mulberry32）：同一種子永遠產生同一題，用於「每日挑戰」與固定關卡。 */
+  function rngFrom(seed) {
+    var h = 1779033703 ^ seed.length, i;
+    for (i = 0; i < seed.length; i++) { h = Math.imul(h ^ seed.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+    h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16;
+    var a = h >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function shuffle(rng, arr) {
+    for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(rng() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+    return arr;
+  }
+
+  /**
+   * 串出一條「上句末字 = 下句首字」的成語龍。
+   * 先用動態規劃算出：從每條成語出發，最多還能接出幾句；
+   * 只從「確定接得出 rows 句」的成語出發，再用深度優先搜尋挑出一條，因此幾乎不會白費力氣。
+   * strict 為 true 時只用難度 <= maxDiff 的成語；avoid 是要避開的成語集合。
+   * 若湊不出 rows 句，會退而求其次，回傳盡可能長的一條。
+   */
+  function searchChain(rng, rows, maxDiff, strict, avoid) {
+    var ok = function (i) { return (!strict || WORDS[i].d <= maxDiff) && !(avoid && avoid[WORDS[i].w]); };
+    var easy = function (a, b) { return (WORDS[a].d > maxDiff ? 1 : 0) - (WORDS[b].d > maxDiff ? 1 : 0); };
+    var byFirst = {}, idx = [];
+    WORDS.forEach(function (o, i) { if (ok(i)) { idx.push(i); (byFirst[o.w.charAt(0)] = byFirst[o.w.charAt(0)] || []).push(i); } });
+    var succ = function (i) { return (byFirst[WORDS[i].w.charAt(3)] || []).filter(function (j) { return j !== i; }); };
+
+    // can[k][i]：從成語 i 開始，（含自己）至少能接出 k 句
+    var can = [null, {}], k;
+    idx.forEach(function (i) { can[1][i] = true; });
+    for (k = 2; k <= rows; k++) {
+      can[k] = {};
+      idx.forEach(function (i) { if (succ(i).some(function (j) { return can[k - 1][j]; })) can[k][i] = true; });
+    }
+    for (var target = rows; target >= 2; target--) {
+      var starts = shuffle(rng, idx.filter(function (i) { return can[target][i]; })).sort(easy);
+      if (!starts.length) continue;
+      var path = [starts[0]], used = {};
+      used[starts[0]] = 1;
+      while (path.length < target) {
+        var need = target - path.length;
+        var cands = succ(path[path.length - 1]).filter(function (j) { return !used[j] && can[need][j]; });
+        if (!cands.length) break;                       // 與已用成語衝突時的極少數情況：改用下一個起點
+        var pick = shuffle(rng, cands).sort(easy)[0];
+        used[pick] = 1; path.push(pick);
+      }
+      if (path.length === target) return path;
+      for (var t = 1; t < starts.length && t < 40; t++) {   // 換起點重試
+        path = [starts[t]]; used = {}; used[starts[t]] = 1;
+        while (path.length < target) {
+          var need2 = target - path.length;
+          var c2 = succ(path[path.length - 1]).filter(function (j) { return !used[j] && can[need2][j]; });
+          if (!c2.length) break;
+          var pk = shuffle(rng, c2).sort(easy)[0];
+          used[pk] = 1; path.push(pk);
+        }
+        if (path.length === target) return path;
+      }
+    }
+    return [];
+  }
+
+  /**
+   * 組一條成語龍。recent 是最近出過的成語（由舊到新）。
+   * 依序嘗試，取第一個湊滿句數的：
+   *   先避開「全部」近期成語；湊不出來就只避開「較新的 60%、35%、15%、5%」；最後才允許重複。
+   *   每一層都先用合適難度，不行再放寬難度（寧可稍難，也不要重複）。
+   * 這樣題庫再小，也會讓每條成語「隔最久才再出現」。
+   */
+  function buildChain(rng, rows, maxDiff, recent) {
+    var plans = [], best = [];
+    if (recent && recent.length) {
+      [1, 0.6, 0.35, 0.15, 0.05].forEach(function (f) {
+        var n = Math.max(1, Math.ceil(recent.length * f)), set = {};
+        recent.slice(-n).forEach(function (w) { set[w] = 1; });
+        plans.push([true, set], [false, set]);
+      });
+    }
+    plans.push([true, null], [false, null]);
+    for (var i = 0; i < plans.length; i++) {
+      var c = searchChain(rng, rows, maxDiff, plans[i][0], plans[i][1]);
+      if (c.length === rows) return c;
+      if (c.length > best.length) best = c;
+    }
+    return best;
+  }
+
+  /** 決定要挖空哪些格：每句挖 minBlank~maxBlank 格，且每句至少保留 1 字。 */
+  function pickBlanks(rng, n, cfg) {
+    var blank = {};
+    var rowSlots = function (r) { return [0, 1, 2, 3].map(function (c) { return 3 * r + c; }); };
+    var rowCount = function (r) { return rowSlots(r).filter(function (s) { return blank[s]; }).length; };
+    for (var r = 0; r < n; r++) {
+      var target = cfg.minBlank + Math.floor(rng() * (cfg.maxBlank - cfg.minBlank + 1));
+      var have = rowCount(r);
+      var free = shuffle(rng, rowSlots(r).filter(function (s) { return !blank[s] && !(r > 0 && s === 3 * r); }));
+      while (have < target && free.length) { blank[free.pop()] = true; have++; }
+    }
+    var guard = 0;
+    while (Object.keys(blank).length < n + 1 && guard++ < 60) {
+      var s = Math.floor(rng() * (3 * n + 1));
+      if (blank[s]) continue;
+      var rs = [Math.floor(s / 3)];
+      if (s % 3 === 0 && s > 0) rs.push(s / 3 - 1);
+      if (rs.every(function (r) { return r < n && rowCount(r) < 3; })) blank[s] = true;
+    }
+    return blank;
+  }
+
+  /** 產生一道題。回傳棋盤、答案、字庫與每句提示（解釋中的成語本身會被遮蔽）。 */
+  function genPuzzle(cfg, seed, recent) {
+    var rng = rngFrom(seed);
+    var chain = buildChain(rng, cfg.rows, cfg.maxDiff, recent);
+    var n = chain.length, words = chain.map(function (i) { return WORDS[i]; });
+    var solution = new Array(3 * n + 1);
+    words.forEach(function (o, r) { for (var c = 0; c < 4; c++) solution[3 * r + c] = o.w.charAt(c); });
+    var blank = pickBlanks(rng, n, cfg);
+    var blanks = Object.keys(blank).map(Number).sort(function (a, b) { return a - b; });
+    var answers = blanks.map(function (s) { return solution[s]; });
+    var taken = {}, pool = [];      // taken：字庫中已有的字，干擾字不可與答案字重複
+    answers.forEach(function (c) { taken[c] = true; });
+    WORDS.forEach(function (o) { for (var i = 0; i < 4; i++) { var c = o.w.charAt(i); if (!taken[c]) { taken[c] = true; pool.push(c); } } });
+    var tiles = shuffle(rng, answers.concat(shuffle(rng, pool).slice(0, cfg.distractors))).map(function (ch, i) { return { id: i, ch: ch }; });
+    return {
+      rows: n, names: words.map(function (o) { return o.w; }), solution: solution, blanks: blanks, tiles: tiles,
+      cells: solution.map(function (ch, s) { return blank[s] ? '' : ch; }),
+      clues: words.map(function (o) { return o.m ? o.m.split(o.w).join('＿＿＿＿') : '請依接龍規則推敲'; })
+    };
+  }
+
+  /** 檢查答案：每一句只要拼成題庫裡的成語就算對（容許與標準答案不同的合理解）。 */
+  function checkPuzzle(p, cells) {
+    var filled = p.solution.slice(), isBlank = {}, wrong = {}, details = [], ok = true;
+    p.blanks.forEach(function (s) { isBlank[s] = true; filled[s] = cells[s] || ''; });
+    for (var r = 0; r < p.rows; r++) {
+      var w = '';
+      for (var c = 0; c < 4; c++) w += filled[3 * r + c];
+      if (MAP[w]) { details.push({ w: w, m: MAP[w].m }); continue; }
+      ok = false;
+      for (var k = 0; k < 4; k++) { var s = 3 * r + k; if (isBlank[s] && filled[s] !== p.solution[s]) wrong[s] = true; }
+    }
+    return { ok: ok, wrong: Object.keys(wrong).map(Number), details: ok ? details : [] };
+  }
+
+  /* ═════ 6. 關卡與模式設定 ═════ */
+  var MAX_LEVEL = 50;
+  var TIERS = [
+    { n: '初入書齋', from: 1, to: 10 }, { n: '磨墨揮毫', from: 11, to: 20 }, { n: '文思泉湧', from: 21, to: 30 },
+    { n: '妙筆生花', from: 31, to: 40 }, { n: '一代宗師', from: 41, to: 50 }
+  ];
+  function levelName(L) { for (var i = 0; i < TIERS.length; i++) if (L <= TIERS[i].to) return TIERS[i].n; return TIERS[TIERS.length - 1].n; }
+  /** 難度曲線：關卡越高，句數越多、挖空越多、成語越難、干擾字越多。 */
+  function cfgFor(L) {
+    L = Math.max(1, Math.floor(L));
+    return {
+      rows: L <= 8 ? 3 : (L <= 24 ? 4 : 5),
+      minBlank: L <= 12 ? 1 : 2,
+      maxBlank: L <= 6 ? 1 : (L <= 30 ? 2 : 3),
+      maxDiff: L <= 10 ? 1 : (L <= 30 ? 2 : 3),
+      distractors: Math.min(5, 2 + Math.floor(L / 10))
+    };
+  }
+  /* ───── 避免重複出題 ─────
+     · 限時／無盡：記住最近出現過的成語，下一題優先避開（約題庫一半的量）。
+     · 闖關：第 N 關由「第 1 關依序生成到第 N 關」得到，每一關都避開前面關卡用過的成語，
+       結果固定（同一關每次都一樣），但整個 50 關內成語盡量不重複。
+     · 每日挑戰：以日期為種子，全球同題，不受個人紀錄影響。 */
+  function recentCap() { return Math.floor(WORDS.length * 0.5); }
+  function pushRecent(names) {
+    D.recent = D.recent.filter(function (w) { return names.indexOf(w) < 0; }).concat(names);
+    if (D.recent.length > recentCap()) D.recent = D.recent.slice(-recentCap());
+    saveData();
+  }
+  var lvCache = [], lvRecent = [];
+  function levelPuzzle(L) {
+    while (lvCache.length < L) {
+      var l = lvCache.length + 1;
+      var p = genPuzzle(cfgFor(l), 'lv-' + l, lvRecent);
+      lvCache.push(p);
+      lvRecent = lvRecent.concat(p.names).slice(-recentCap());
+    }
+    return lvCache[L - 1];
+  }
+
+  var TIMED_SECONDS = 90, TIMED_BONUS = 12, TIMED_WRONG = 5, TIMED_SKIP = 8, TIMED_HINT = 6;
+
+  function streakNow() {
+    if (!D.lastDaily) return 0;
+    return dayNum(todayKey()) - dayNum(D.lastDaily) <= 1 ? D.streak : 0;
+  }
+  function dailyDone() { return D.daily.date === todayKey() && D.daily.done; }
+  function totalStars() { var n = 0; for (var k in D.stars) n += D.stars[k] | 0; return n; }
+  function wordCount() { return Object.keys(D.words).length; }
+
+  /* ═════ 7. 畫面：首頁／闖關／圖鑑／我的 ═════ */
+  var view = 'home', codexFilter = 'all', deferredPrompt = null;
+  var VIEWS = { home: '#v-home', levels: '#v-levels', codex: '#v-codex', me: '#v-me', game: '#v-game', vs: '#v-vs' };
+
+  function showView(name) {
+    view = name;
+    Object.keys(VIEWS).forEach(function (k) { $(VIEWS[k]).classList.toggle('hidden', k !== name); });
+    document.body.dataset.view = name;
+    var tabOf = { home: 'home', levels: 'home', codex: 'codex', me: 'me' }[name];
+    $$('.tab').forEach(function (t) { t.setAttribute('aria-current', t.dataset.arg === tabOf ? 'page' : 'false'); });
+    if (name === 'home') renderHome();
+    if (name === 'levels') renderLevels();
+    if (name === 'codex') renderCodex();
+    if (name === 'me') renderMe();
+    window.scrollTo(0, 0);
+  }
+
+  function renderHome() {
+    var st = streakNow(), done = dailyDone();
+    var h = '<div class="hero">' +
+      '<div class="hero-tools">' +
+      '<button class="iconbtn" data-act="sound" aria-label="音效開關">' + ic(D.set.sound ? 'vol' : 'mute', 22) + '</button>' +
+      '<button class="iconbtn" data-act="theme" aria-label="切換日夜主題">' + ic(document.documentElement.dataset.theme === 'day' ? 'sun' : 'moon', 22) + '</button>' +
+      '<button class="iconbtn" data-act="help" aria-label="玩法說明">' + ic('help', 22) + '</button></div>' +
+      '<p class="vsub"><span>字字相扣</span><span>句句相連</span></p>' +
+      '<h1 class="vtitle" aria-label="成語接龍">成語接龍</h1></div>' +
+      '<button class="daily" data-act="daily">' +
+      '<div class="d-top">' + ic('calendar', 20) + '<span>' + dateLabel() + '</span><span class="streak">' + ic('flame', 20) + st + ' 天</span></div>' +
+      '<div class="d-name">每日挑戰</div>' +
+      '<p class="d-desc">今天的題目每個人都一樣，連續完成可累積連勝。</p>' +
+      '<div class="d-go">' + (done ? starsHtml(D.daily.stars, 3, 22) : '<span></span>') +
+      '<span class="pill' + (done ? ' done' : '') + '">' + (done ? '再玩一次' : '開始挑戰') + ic('right', 20) + '</span></div></button>' +
+      '<div class="modes">' +
+      modeCard('levels', 'map', '闖關', '五十關，由淺入深', '第 ' + Math.min(D.level, MAX_LEVEL) + ' 關', '進度') +
+      modeCard('timed', 'timer', '限時挑戰', TIMED_SECONDS + ' 秒內解越多題越好', D.best.timed + ' 題', '最佳') +
+      modeCard('endless', 'infinity', '無盡模式', '三顆愛心，看你能走多遠', D.best.endless + ' 題', '最佳') +
+      modeCard('vs', 'swords', '成語對戰', '與 AI、朋友或遠方玩家輪流填成語', (D.vs.w + (D.vs.pw || 0)) + ' 勝', '戰績') +
+      '</div>';
+    $('#v-home').innerHTML = h;
+  }
+  function modeCard(act, icon, name, desc, best, label) {
+    return '<button class="mode" data-act="' + act + '"><span class="m-ic">' + ic(icon, 26) + '</span>' +
+      '<span class="m-body"><div class="m-name">' + name + '</div><div class="m-desc">' + desc + '</div></span>' +
+      '<span class="m-best">' + best + '<small>' + label + '</small></span></button>';
+  }
+
+  function renderLevels() {
+    var h = '<div class="topline"><button class="iconbtn" data-act="tab" data-arg="home" aria-label="返回首頁">' + ic('left', 22) + '</button><h2 class="h-title">闖關</h2></div>' +
+      '<p class="h-sub">已獲得 ' + totalStars() + ' / ' + (MAX_LEVEL * 3) + ' 顆星。每一關的題目固定，可重玩拿滿星。</p>';
+    TIERS.forEach(function (t) {
+      h += '<div class="tier"><b>' + t.n + '</b><span>第 ' + t.from + '–' + t.to + ' 關</span></div><div class="lvgrid">';
+      for (var L = t.from; L <= t.to; L++) {
+        var s = D.stars[L] | 0, locked = L > D.level, cur = L === D.level && !s;
+        h += '<button class="lv-btn' + (s ? ' clear' : '') + (cur ? ' cur' : '') + '" data-act="lv" data-arg="' + L + '"' + (locked ? ' disabled' : '') +
+          ' aria-label="第 ' + L + ' 關' + (locked ? '，未解鎖' : (s ? '，' + s + ' 顆星' : '')) + '">' +
+          (locked ? '<span class="lock">' + ic('lock', 20) + '</span>' : L) + (s ? starsHtml(s, 3, 12) : '') + '</button>';
+      }
+      h += '</div>';
+    });
+    $('#v-levels').innerHTML = h;
+  }
+
+  function renderCodex() {
+    var got = wordCount(), total = WORDS.length, C = 2 * Math.PI * 40;
+    var h = '<h2 class="h-title">成語圖鑑</h2><p class="h-sub">每答對一句，就會收錄一條成語。</p>' +
+      '<div class="ringrow"><div class="ring"><svg viewBox="0 0 92 92" fill="none" stroke-width="8" stroke-linecap="round"><circle class="bg" cx="46" cy="46" r="40"/>' +
+      '<circle class="fg" cx="46" cy="46" r="40" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - got / total)).toFixed(1) + '"/></svg>' +
+      '<div class="num">' + Math.round(got / total * 100) + '%</div></div>' +
+      '<div><div style="font:700 26px var(--serif)">' + got + ' / ' + total + '</div><div class="h-sub" style="margin:2px 0 0">已收錄成語</div></div></div>' +
+      '<div class="chips"><button class="chipbtn" data-act="filter" data-arg="all" aria-pressed="' + (codexFilter === 'all') + '">全部</button>' +
+      '<button class="chipbtn" data-act="filter" data-arg="got" aria-pressed="' + (codexFilter === 'got') + '">已收錄</button></div><div class="codex">';
+    var shown = 0;
+    WORDS.forEach(function (o) {
+      var has = !!D.words[o.w];
+      if (codexFilter === 'got' && !has) return;
+      shown++;
+      h += has ? '<div class="cx"><div class="w">' + esc(o.w) + '</div><div class="m">' + esc(o.m) + '</div></div>'
+               : '<div class="cx lock"><div class="w">？？？？</div><div class="m">答對含有這條成語的題目就會收錄</div></div>';
+    });
+    if (!shown) h += '<div class="empty-note">還沒有收錄任何成語。<br>先去闖一關吧。</div>';
+    $('#v-codex').innerHTML = h + '</div>';
+  }
+
+  var ACHS = [
+    { id: 'first', ic: 'sparkles', t: '初試啼聲', d: '完成第一道題', f: function () { return D.solved >= 1; } },
+    { id: 'w20', ic: 'book', t: '小有所成', d: '收錄 20 條成語', f: function () { return wordCount() >= 20; } },
+    { id: 'w100', ic: 'award', t: '博聞強識', d: '收錄 100 條成語', f: function () { return wordCount() >= 100; } },
+    { id: 'w250', ic: 'trophy', t: '滿腹經綸', d: '收錄 250 條成語', f: function () { return wordCount() >= 250; } },
+    { id: 's3', ic: 'flame', t: '三日不輟', d: '每日挑戰連續 3 天', f: function () { return D.maxStreak >= 3; } },
+    { id: 's7', ic: 'calendar', t: '七日不輟', d: '每日挑戰連續 7 天', f: function () { return D.maxStreak >= 7; } },
+    { id: 'perfect', ic: 'star', t: '完美無瑕', d: '不用提示、不答錯，拿下三顆星', f: function () { return !!D.flags.perfect; } },
+    { id: 'fast', ic: 'zap', t: '眼明手快', d: '20 秒內完成一題', f: function () { return !!D.flags.fast; } },
+    { id: 'lv10', ic: 'map', t: '初階畢業', d: '通過闖關第 10 關', f: function () { return !!D.stars[10]; } },
+    { id: 't8', ic: 'timer', t: '限時高手', d: '限時挑戰解出 8 題', f: function () { return D.best.timed >= 8; } },
+    { id: 'e10', ic: 'infinity', t: '無盡行者', d: '無盡模式連解 10 題', f: function () { return D.best.endless >= 10; } },
+    { id: 'vsw', ic: 'swords', t: '初戰告捷', d: '在 AI 對戰中獲勝一次', f: function () { return D.vs.w >= 1; } },
+    { id: 'vsh', ic: 'trophy', t: '棋逢對手', d: '擊敗「高手」等級的 AI', f: function () { return !!D.flags.vsHard; } }
+  ];
+  /** 檢查並頒發新成就；回傳這次新獲得的名稱。 */
+  function checkAch() {
+    var fresh = [];
+    ACHS.forEach(function (a) { if (!D.ach[a.id] && a.f()) { D.ach[a.id] = Date.now(); fresh.push(a.t); } });
+    if (fresh.length) { saveData(); setTimeout(function () { toast('獲得成就：' + fresh.join('、')); sfx('star'); }, 700); }
+    return fresh;
+  }
+
+  function isStandalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
+
+  function renderMe() {
+    var themeSet = D.set.theme;
+    var h = '<h2 class="h-title">我的</h2><p class="h-sub">所有紀錄都保存在這台裝置上。</p>' +
+      '<div class="stats">' +
+      '<div class="stat"><b>' + fmt(D.score) + '</b><span>累計得分</span></div>' +
+      '<div class="stat"><b>' + wordCount() + ' / ' + WORDS.length + '</b><span>收錄成語</span></div>' +
+      '<div class="stat"><b>' + D.maxStreak + ' 天</b><span>最長連勝</span></div>' +
+      '<div class="stat"><b>' + D.solved + '</b><span>完成題數</span></div>' +
+      '<div class="stat"><b>' + D.vs.w + ' 勝</b><span>AI 對戰勝場</span></div>' +
+      '<div class="stat"><b>' + (D.vs.w + D.vs.l + D.vs.d ? Math.round(D.vs.w / (D.vs.w + D.vs.l + D.vs.d) * 100) : 0) + '%</b><span>對戰勝率</span></div></div>' +
+      '<div class="sect">成就　' + Object.keys(D.ach).length + ' / ' + ACHS.length + '</div>';
+    ACHS.forEach(function (a) {
+      var on = !!D.ach[a.id];
+      h += '<div class="ach' + (on ? '' : ' off') + '"><span class="a-ic">' + ic(on ? a.ic : 'lock', 22) + '</span><div><div class="a-t">' + a.t + '</div><div class="a-d">' + a.d + '</div></div></div>';
+    });
+    h += '<div class="sect">設定</div>' +
+      '<div class="set"><span>音效<small>點擊、答對與過關的聲音</small></span><button class="sw" role="switch" aria-checked="' + D.set.sound + '" aria-label="音效" data-act="sound"></button></div>' +
+      '<div class="set"><span>震動回饋<small>答錯與過關時震動（僅部分手機支援）</small></span><button class="sw" role="switch" aria-checked="' + D.set.vib + '" aria-label="震動回饋" data-act="vib"></button></div>' +
+      '<div class="set"><span>外觀</span><div class="seg">' +
+      [['night', '月夜'], ['day', '日間'], ['auto', '跟隨系統']].map(function (x) { return '<button data-act="setTheme" data-arg="' + x[0] + '" aria-pressed="' + (themeSet === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="set"><span>安裝 APP<small>' + (isStandalone() ? '已以獨立 APP 開啟' : '加到主畫面，離線也能玩') + '</small></span>' +
+      (isStandalone() ? '' : '<button class="linkbtn" data-act="install">' + ic('download', 18) + ' 安裝</button>') + '</div>' +
+      '<div class="set"><span>玩法說明</span><button class="linkbtn" data-act="help">查看</button></div>' +
+      '<div class="set"><span>清除所有紀錄<small>無法復原</small></span><button class="linkbtn danger" data-act="reset">' + ic('trash', 18) + ' 清除</button></div>' +
+      '<p class="ver">成語接龍　版本 v10<br>題庫 ' + WORDS.length + ' 條成語</p>';
+    $('#v-me').innerHTML = h;
+  }
+
+  /* ───── 浮層（對話框） ───── */
+  var lastFocus = null;
+  function openModal(html, dismissible) {
+    lastFocus = document.activeElement;
+    $('#paper').innerHTML = (dismissible === false ? '' : '<button class="iconbtn x" data-act="close" aria-label="關閉">' + ic('x', 20) + '</button>') + html;
+    $('#modal').dataset.dismiss = dismissible === false ? '0' : '1';
+    $('#modal').classList.remove('hidden');
+    document.body.classList.add('modal-open');
+    hydrateIcons($('#paper'));
+    var f = $('#paper .btn.primary') || $('#paper .btn') || $('#paper .iconbtn');
+    if (f) { try { f.focus({ preventScroll: true }); } catch (e) { /* 忽略 */ } }
+  }
+  function closeModal() {
+    $('#modal').classList.add('hidden');
+    document.body.classList.remove('modal-open');
+    $('#paper').innerHTML = '';
+    if (lastFocus && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (e) { /* 忽略 */ } }
+    lastFocus = null;
+  }
+
+  function demoGrid() {
+    var c = function (ch, cls) { return '<div class="cell' + (cls || '') + '"><span class="ch">' + ch + '</span></div>'; };
+    return '<div class="demo" aria-hidden="true"><div class="group"><div class="row">' + c('一') + c('心') + c('一') + c('意', ' junction') + '</div>' +
+      '<div class="link" style="--k:0"><svg viewBox="0 0 1000 34" preserveAspectRatio="none"><path d="M884 0 C884 22 116 12 116 34"/></svg><span class="bead">接</span></div>' +
+      '<div class="row">' + c('意', ' junction') + c('', ' empty sel') + c('風') + c('發') + '</div></div></div>';
+  }
+  function openHelp() {
+    openModal('<h2 class="m-title">玩法說明</h2>' + demoGrid() +
+      '<ol class="how"><li>上一句的末字，就是下一句的首字（粉色格是共用的字）。</li>' +
+      '<li>點選空格，再從底部字庫挑字；點已填的字可以取回。</li>' +
+      '<li>全部填滿後按「確認」。卡關時可用「提示」揭曉一個字。</li></ol>' +
+      '<p class="h-sub" style="margin:0 0 14px">每日挑戰全天同題；闖關有三顆星；限時與無盡模式挑戰你的極限。</p>' +
+      '<div class="m-btns"><button class="btn primary" data-act="close">開始玩</button></div>');
+  }
+  function openInstall() {
+    var native = deferredPrompt ? '<button class="btn primary" data-act="doInstall">' + 'Install'.replace('Install', '立即安裝') + '</button>' : '';
+    openModal('<h2 class="m-title">安裝 APP</h2><p class="m-sub">加到主畫面後以獨立 APP 開啟，離線也能玩。</p>' +
+      '<div class="sect">iPhone／iPad（Safari）</div><ol class="steps"><li>點下方工具列的「分享」</li><li>向下捲動，選「加入主畫面」</li><li>按右上角「新增」</li></ol>' +
+      '<div class="sect">Android（Chrome）</div><ol class="steps"><li>點右上角「⋮」選單</li><li>選「安裝應用程式」</li><li>按「安裝」</li></ol>' +
+      '<div class="sect">電腦（Chrome／Edge）</div><ol class="steps"><li>點網址列右側的「安裝」圖示</li><li>按「安裝」</li></ol>' +
+      '<div class="m-btns" style="margin-top:18px">' + native + '<a class="btn small" style="display:grid;place-items:center;text-decoration:none" href="./install.html">完整教學與 QR Code</a></div>');
+  }
+  function confirmModal(title, text, yesLabel, yesAct) {
+    openModal('<h2 class="m-title" style="font-size:26px">' + title + '</h2><p class="m-sub" style="margin:10px 0 18px">' + text + '</p>' +
+      '<div class="m-btns"><button class="btn primary" data-act="' + yesAct + '">' + yesLabel + '</button><button class="btn small" data-act="close">取消</button></div>');
+  }
+
+  /* ───── 主題 ───── */
+  function applyTheme() {
+    var t = D.set.theme;
+    if (t === 'auto') t = (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'day' : 'night';
+    document.documentElement.dataset.theme = t;
+    var m = $('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', t === 'day' ? '#E9F1EF' : '#0B1530');
+  }
+  function setTheme(t) { D.set.theme = t; saveData(); applyTheme(); if (view === 'home') renderHome(); if (view === 'me') renderMe(); }
+
+  /* ═════ 8. 遊戲本體 ═════ */
+  var G = null, cellEls = {}, tileEls = [], timerId = null;
+
+  function enterGame(name) {
+    showView(name || 'game');
+    try { if (!(history.state && history.state.game)) history.pushState({ game: 1 }, ''); } catch (e) { /* 忽略 */ }
+  }
+
+  /** 開始一場遊戲。mode：levels／daily／timed／endless。 */
+  function startGame(mode, opt) {
+    stopTimer(); closeModal();
+    opt = opt || {};
+    G = { mode: mode, level: opt.level || 0, over: false, run: null, hiddenAt: 0 };
+    if (mode === 'timed' || mode === 'endless') {
+      G.run = { k: 0, solved: 0, score: 0, newWords: 0, hearts: 3, hints: 3, endAt: mode === 'timed' ? Date.now() + TIMED_SECONDS * 1000 : 0 };
+    }
+    enterGame();
+    loadPuzzle();
+    startTimer();
+  }
+
+  function loadPuzzle() {
+    var cfg, seed, p;
+    try {
+      if (G.mode === 'levels') { p = levelPuzzle(G.level); }
+      else if (G.mode === 'daily') { p = genPuzzle(cfgFor(7), 'daily-' + todayKey()); }
+      else {
+        if (G.mode === 'timed') { cfg = cfgFor(Math.min(2 + G.run.solved, 20)); cfg.rows = Math.min(cfg.rows, 4); }
+        else cfg = cfgFor(Math.min(3 + G.run.solved * 2, 50));
+        seed = G.mode[0] + '-' + Math.random() + '-' + G.run.k;
+        p = genPuzzle(cfg, seed, D.recent);             // 避開最近出現過的成語
+      }
+    } catch (e) { report(e); return; }
+    pushRecent(p.names);
+    if (G.run) G.run.k++;
+    G.p = p;
+    G.cells = p.cells.slice();
+    G.blankSet = {}; p.blanks.forEach(function (s) { G.blankSet[s] = true; });
+    G.slotTile = {}; G.tilePos = {}; G.locked = {};
+    p.tiles.forEach(function (t) { G.tilePos[t.id] = null; });
+    G.sel = -1; G.wrong = 0; G.hintsUsed = 0; G.done = false; G.busy = false; G.skipArm = false;
+    G.hintsLeft = G.run ? (G.mode === 'endless' ? G.run.hints : 99) : 3;
+    G.t0 = Date.now();
+    buildBoard(); buildTiles(); updateBar();
+    G.sel = firstOpen();
+    updateCells(); updateTiles(); measureBank();
+    $('#btnMid').innerHTML = G.run ? ic('skip', 20) + '略過' : ic('undo', 20) + '清除';
+    window.scrollTo(0, 0);
+  }
+
+  function updateBar() {
+    var m = G.mode;
+    $('#gTitle').textContent = m === 'levels' ? '第 ' + G.level + ' 關' : m === 'daily' ? '每日挑戰' : m === 'timed' ? '限時挑戰' : '無盡模式';
+    $('#gSub').textContent = m === 'levels' ? levelName(G.level) : m === 'daily' ? dateLabel() : '已解 ' + G.run.solved + ' 題';
+    var meta = $('#gMeta'); meta.classList.remove('warn');
+    if (m === 'endless') {
+      var hh = '<span class="hearts">';
+      for (var i = 0; i < 3; i++) hh += '<span class="h ' + (i < G.run.hearts ? 'on' : 'off') + '">' + ic('heart', 20) + '</span>';
+      meta.innerHTML = hh + '</span><small>得分 ' + fmt(G.run.score) + '</small>';
+    } else if (m === 'timed') {
+      meta.innerHTML = '<span id="gTime">' + clock(Math.ceil((G.run.endAt - Date.now()) / 1000)) + '</span><small>得分 ' + fmt(G.run.score) + '</small>';
+    } else {
+      meta.innerHTML = '<span id="gTime">00:00</span><small>' + (m === 'levels' ? fmt(D.score) + ' 分' : '連勝 ' + streakNow() + ' 天') + '</small>';
+    }
+    $('#hintLeft').textContent = G.mode === 'timed' ? '−' + TIMED_HINT + 's' : G.hintsLeft;
+  }
+
+  function buildBoard() {
+    var board = $('#board'), p = G.p;
+    board.innerHTML = ''; cellEls = {};
+    for (var r = 0; r < p.rows; r++) {
+      var group = mk('div', 'group'), row = mk('div', 'row');
+      for (var c = 0; c < 4; c++) {
+        (function (r, c) {
+          var slot = 3 * r + c, blank = !!G.blankSet[slot];
+          var cell = mk(blank ? 'button' : 'div', 'cell');
+          if (blank) { cell.type = 'button'; cell.addEventListener('click', safe(function () { onCell(slot); })); }
+          if ((c === 3 && r < p.rows - 1) || (c === 0 && r > 0)) cell.classList.add('junction');
+          cell.dataset.r = r; cell.dataset.c = c;
+          cell.innerHTML = '<span class="ch"></span>';
+          (cellEls[slot] = cellEls[slot] || []).push(cell);
+          row.appendChild(cell);
+        })(r, c);
+      }
+      group.appendChild(row);
+      var clue = mk('p', 'clue'); clue.textContent = p.clues[r] || ''; group.appendChild(clue);
+      board.appendChild(group);
+      if (r < p.rows - 1) {
+        var link = mk('div', 'link'); link.setAttribute('aria-hidden', 'true'); link.style.setProperty('--k', r);
+        link.innerHTML = '<svg viewBox="0 0 1000 34" preserveAspectRatio="none"><path d="M884 0 C884 22 116 12 116 34"/></svg><span class="bead">接</span>';
+        board.appendChild(link);
+      }
+    }
+  }
+  function updateCells() {
+    for (var k in cellEls) {
+      var slot = +k, blank = !!G.blankSet[slot], ch = G.cells[slot] || '', locked = !!G.locked[slot];
+      cellEls[k].forEach(function (c) {
+        c.firstChild.textContent = ch;
+        c.classList.toggle('empty', blank && !ch);
+        c.classList.toggle('filled', blank && !!ch && !locked);
+        c.classList.toggle('hinted', locked);
+        c.classList.toggle('sel', G.sel === slot);
+        if (blank) c.setAttribute('aria-label', '第 ' + (+c.dataset.r + 1) + ' 句第 ' + (+c.dataset.c + 1) + ' 字，' + (ch ? '已填「' + ch + '」' : '空格'));
+      });
+    }
+    $('#btnOk').disabled = !allFilled() || G.busy || G.done;
+  }
+  function pop(slot) { (cellEls[slot] || []).forEach(function (c) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }); }
+  function scrollToSel() {
+    if (G.sel < 0) return;
+    var e = cellEls[G.sel] && cellEls[G.sel][0];
+    if (e && e.scrollIntoView) e.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+
+  function buildTiles() {
+    var box = $('#tiles'); box.innerHTML = ''; tileEls = [];
+    G.p.tiles.forEach(function (t) {
+      var b = mk('button', 'tile'); b.type = 'button'; b.textContent = t.ch; b.setAttribute('aria-label', t.ch);
+      b.addEventListener('click', safe(function () { onTile(t.id); }));
+      box.appendChild(b); tileEls[t.id] = b;
+    });
+  }
+  function updateTiles() { tileEls.forEach(function (b, i) { b.classList.toggle('used', G.tilePos[i] != null); }); }
+  function measureBank() { var b = $('#bank'); if (b) document.documentElement.style.setProperty('--bankH', b.offsetHeight + 'px'); }
+
+  function isOpen(s) { return !!G.blankSet[s] && !G.cells[s]; }
+  function firstOpen() { for (var i = 0; i < G.p.blanks.length; i++) if (isOpen(G.p.blanks[i])) return G.p.blanks[i]; return -1; }
+  function nextOpen(after) {
+    var b = G.p.blanks, start = b.indexOf(after), i;
+    for (i = start + 1; i < b.length; i++) if (isOpen(b[i])) return b[i];
+    for (i = 0; i <= start && i < b.length; i++) if (isOpen(b[i])) return b[i];
+    return -1;
+  }
+  function allFilled() { return G.p.blanks.every(function (s) { return !!G.cells[s]; }); }
+  function place(slot, id) { G.cells[slot] = G.p.tiles[id].ch; G.slotTile[slot] = id; G.tilePos[id] = slot; }
+  function unplace(slot) { var id = G.slotTile[slot]; if (id == null) return; G.tilePos[id] = null; delete G.slotTile[slot]; G.cells[slot] = ''; }
+
+  function onTile(id) {
+    if (!G || G.done || G.busy || G.over || G.tilePos[id] != null) return;
+    var slot = G.sel;
+    if (!(slot >= 0 && isOpen(slot))) slot = firstOpen();
+    if (slot < 0) { toast('空格都填滿了，點一下已填的字可以更換'); return; }
+    place(slot, id); sfx('place'); vib(8);
+    G.sel = nextOpen(slot);
+    updateCells(); updateTiles(); pop(slot); scrollToSel();
+  }
+  function onCell(slot) {
+    if (!G || G.done || G.busy || G.over) return;
+    if (G.locked[slot]) { toast('這個字是提示給的，不能更換'); return; }
+    if (G.cells[slot]) unplace(slot);
+    sfx('tap'); G.sel = slot;
+    updateCells(); updateTiles();
+  }
+
+  /* ───── 確認答案 ───── */
+  function submit() {
+    if (!G || G.done || G.busy || G.over) return;
+    if (!allFilled()) { toast('還有空格沒填'); return; }
+    G.busy = true;
+    var res = checkPuzzle(G.p, G.cells);
+    if (res.ok) { updateCells(); win(res); return; }
+
+    G.wrong++;
+    res.wrong.forEach(function (s) { (cellEls[s] || []).forEach(function (c) { c.classList.add('wrong'); }); });
+    sfx('bad'); vib([30, 40, 30]);
+    var msg = res.wrong.length ? '有 ' + res.wrong.length + ' 個字不對，再想想' : '再想想看';
+    if (G.mode === 'timed') { G.run.endAt -= TIMED_WRONG * 1000; msg += '（−' + TIMED_WRONG + ' 秒）'; }
+    var dead = false;
+    if (G.mode === 'endless') { G.run.hearts--; updateBar(); dead = G.run.hearts <= 0; msg = dead ? '愛心用完了' : msg + '（−1 愛心）'; }
+    toast(msg);
+    var my = G;
+    setTimeout(function () {
+      if (G !== my || G.over) return;
+      if (dead) { endRun(); return; }
+      res.wrong.forEach(function (s) { if (!G.locked[s]) unplace(s); });
+      $$('#board .cell.wrong').forEach(function (c) { c.classList.remove('wrong'); });
+      var fb = -1;
+      for (var i = 0; i < res.wrong.length; i++) if (isOpen(res.wrong[i])) { fb = res.wrong[i]; break; }
+      G.sel = fb >= 0 ? fb : firstOpen();
+      G.busy = false;
+      updateCells(); updateTiles(); scrollToSel();
+    }, reduceMotion ? 200 : 900);
+  }
+
+  /* ───── 過關 ───── */
+  function collectWords(details) {
+    var fresh = [];
+    details.forEach(function (x) { if (!D.words[x.w]) { D.words[x.w] = 1; fresh.push(x.w); } });
+    return fresh;
+  }
+  function win(res) {
+    G.done = true;
+    var sec = Math.floor((Date.now() - G.t0) / 1000), L = G.mode === 'levels' ? G.level : 7;
+    var base = 80 + 20 * G.p.rows + 4 * Math.min(L, 20);
+    var speed = Math.max(0, 60 - sec); if (G.run) speed = Math.min(speed, 20);
+    var hintPen = G.hintsUsed * 15, wrongPen = G.wrong * 10;
+    var gain = Math.max(20, base + speed - hintPen - wrongPen);
+    var pen = G.hintsUsed + G.wrong, stars = pen === 0 ? 3 : (pen <= 2 ? 2 : 1);
+    var fresh = collectWords(res.details);
+    D.solved++;
+    if (stars === 3) D.flags.perfect = true;
+    if (sec <= 20) D.flags.fast = true;
+
+    var i = 0;
+    $$('#board .cell').forEach(function (c) { c.style.setProperty('--i', i++); c.classList.add('win'); });
+    burst(); sfx(G.run ? 'ok' : 'win'); vib([20, 30, 60]);
+
+    if (G.run) {                                   // 限時／無盡：直接接下一題
+      G.run.solved++; G.run.score += gain; G.run.newWords += fresh.length;
+      var bonusMsg = '';
+      if (G.mode === 'timed') { G.run.endAt += TIMED_BONUS * 1000; bonusMsg = '　+' + TIMED_BONUS + ' 秒'; }
+      saveData(); updateBar();
+      toast('答對了，+' + gain + ' 分' + bonusMsg);
+      var my = G;
+      setTimeout(function () { if (G === my && !G.over) { loadPuzzle(); } }, reduceMotion ? 150 : 950);
+      checkAch();
+      return;
+    }
+
+    var got = gain, extra = 0, firstClear = false, label = '';
+    if (G.mode === 'levels') {
+      var old = D.stars[G.level] | 0;
+      firstClear = old === 0;
+      if (stars > old) D.stars[G.level] = stars;
+      if (firstClear) D.level = Math.max(D.level, Math.min(G.level + 1, MAX_LEVEL + 1));
+      if (!firstClear && stars <= old) got = 0;     // 重玩未進步不再加分
+      D.score += got;
+    } else {                                         // daily
+      if (!dailyDone()) {
+        var t = todayKey();
+        var diff = D.lastDaily ? dayNum(t) - dayNum(D.lastDaily) : 99;
+        D.streak = diff === 1 ? D.streak + 1 : 1;
+        D.lastDaily = t; D.maxStreak = Math.max(D.maxStreak, D.streak);
+        D.daily = { date: t, done: true, stars: stars };
+        extra = 10 * Math.min(D.streak, 7);
+        D.score += gain + extra; got = gain; label = '連勝加成';
+      } else got = 0;
+    }
+    saveData();
+    var snap = { stars: stars, base: base, speed: speed, hintPen: hintPen, wrongPen: wrongPen, got: got, extra: extra, label: label, sec: sec, fresh: fresh, details: res.details };
+    var mine = G;
+    setTimeout(function () { if (G === mine) winModal(snap); }, reduceMotion ? 200 : 1350);
+    checkAch();
+  }
+
+  function winModal(s) {
+    var h = '<h2 class="m-title">' + (G.mode === 'levels' ? '第 ' + G.level + ' 關' : '今日完成') + '</h2>' +
+      '<p class="m-sub">' + (G.mode === 'levels' ? levelName(G.level) : dateLabel()) + '　用時 ' + clock(s.sec) + '</p>' +
+      '<div class="m-stars">';
+    for (var i = 0; i < 3; i++) h += '<span class="st' + (i < s.stars ? ' on' : '') + '" style="--k:' + i + '">' + ic('star', 44) + '</span>';
+    h += '</div><div class="m-list">';
+    s.details.forEach(function (x) {
+      h += '<div class="m-item"><div class="m-word">' + esc(x.w) + (s.fresh.indexOf(x.w) >= 0 ? '<span class="new">新收錄</span>' : '') + '</div><div class="m-mean">' + esc(x.m || '') + '</div></div>';
+    });
+    h += '</div><div class="m-score"><span>基本分</span><span>+' + s.base + '</span><span>速度加成</span><span>+' + s.speed + '</span>' +
+      (s.hintPen ? '<span>使用提示</span><span>−' + s.hintPen + '</span>' : '') + (s.wrongPen ? '<span>答錯扣分</span><span>−' + s.wrongPen + '</span>' : '') +
+      (s.extra ? '<span>' + s.label + '</span><span>+' + s.extra + '</span>' : '') +
+      '<span class="total">' + (s.got || s.extra ? '本次得分' : '本次得分（重玩不計）') + '</span><span class="total">' + (s.got + s.extra) + '</span></div><div class="m-btns">';
+    if (G.mode === 'levels') {
+      h += (G.level < MAX_LEVEL ? '<button class="btn primary" data-act="next">下一關</button>' : '') +
+        '<button class="btn small" data-act="replay">重玩這關</button><button class="btn small" data-act="toLevels">關卡地圖</button>';
+    } else {
+      h += '<button class="btn primary" data-act="toHome">回首頁</button><button class="btn small" data-act="replay">再玩一次</button>';
+    }
+    openModal(h + '</div>', false);
+    if (!reduceMotion) { sfx('star'); }
+  }
+
+  /* ───── 限時／無盡 結算 ───── */
+  function endRun(quit) {
+    if (!G || !G.run || G.over) return;
+    G.over = true; stopTimer(); closeModal();
+    var r = G.run, mode = G.mode, prev = D.best[mode], isBest = r.solved > prev;
+    if (isBest) D.best[mode] = r.solved;
+    saveData();
+    checkAch();
+    if (quit) return;
+    sfx('over'); vib(120);
+    openModal('<h2 class="m-title">' + (mode === 'timed' ? '時間到' : '挑戰結束') + '</h2>' +
+      '<p class="m-sub">' + (mode === 'timed' ? '限時挑戰' : '無盡模式') + '</p>' +
+      '<div style="text-align:center;margin:18px 0 8px"><div style="font:700 72px/1 var(--serif);color:var(--gold)">' + r.solved + '</div><div class="m-sub">解出題數</div></div>' +
+      (isBest && r.solved > 0 ? '<p class="m-sub" style="color:var(--sakura)">新紀錄！</p>' : '<p class="m-sub">最佳紀錄　' + D.best[mode] + ' 題</p>') +
+      '<div class="m-score"><span>本次得分</span><span>' + fmt(r.score) + '</span><span>新收錄成語</span><span>' + r.newWords + ' 條</span></div>' +
+      '<div class="m-btns"><button class="btn primary" data-act="again">再來一場</button><button class="btn small" data-act="toHome">回首頁</button></div>', false);
+    D.score += r.score; saveData();
+  }
+
+  /* ───── 提示／清除／略過 ───── */
+  function hint() {
+    if (!G || G.done || G.busy || G.over) return;
+    if (G.mode !== 'timed' && G.hintsLeft <= 0) { toast('提示用完了'); return; }
+    var slot = G.sel;
+    if (!(slot >= 0 && G.blankSet[slot] && !G.locked[slot])) slot = firstOpen();
+    if (slot < 0) { toast('請先點選一個要提示的空格'); return; }
+    var ch = G.p.solution[slot];
+    if (G.cells[slot]) unplace(slot);
+    var tiles = G.p.tiles, id = -1, i;
+    for (i = 0; i < tiles.length; i++) if (tiles[i].ch === ch && G.tilePos[i] == null) { id = i; break; }
+    if (id < 0) {   // 字庫裡該字已被用在別格，借用過來
+      for (i = 0; i < tiles.length; i++) if (tiles[i].ch === ch && G.tilePos[i] != null && !G.locked[G.tilePos[i]]) { id = i; break; }
+      if (id >= 0) unplace(G.tilePos[id]);
+    }
+    if (id < 0) { updateCells(); return; }
+    place(slot, id); G.locked[slot] = true; G.hintsUsed++;
+    if (G.mode === 'timed') { G.run.endAt -= TIMED_HINT * 1000; toast('提示　−' + TIMED_HINT + ' 秒'); }
+    else if (G.mode === 'endless') { G.run.hints--; G.hintsLeft = G.run.hints; }
+    else G.hintsLeft--;
+    $('#hintLeft').textContent = G.mode === 'timed' ? '−' + TIMED_HINT + 's' : G.hintsLeft;
+    sfx('hint'); vib(15);
+    G.sel = nextOpen(slot);
+    updateCells(); updateTiles(); pop(slot); scrollToSel();
+  }
+  function onMid() {
+    if (!G || G.done || G.busy || G.over) return;
+    if (!G.run) {                                   // 清除：取回所有非提示的字
+      G.p.blanks.forEach(function (s) { if (!G.locked[s] && G.cells[s]) unplace(s); });
+      G.sel = firstOpen(); sfx('tap'); updateCells(); updateTiles(); return;
+    }
+    var my = G, btn = $('#btnMid');                 // 略過：需二次確認
+    if (!G.skipArm) {
+      G.skipArm = true;
+      btn.innerHTML = '再按一次略過';
+      setTimeout(function () { if (G === my && !G.over) { G.skipArm = false; btn.innerHTML = ic('skip', 20) + '略過'; } }, 2500);
+      return;
+    }
+    if (G.mode === 'timed') { G.run.endAt -= TIMED_SKIP * 1000; toast('略過　−' + TIMED_SKIP + ' 秒'); }
+    else {
+      G.run.hearts--; updateBar();
+      if (G.run.hearts <= 0) { endRun(); return; }
+      toast('略過　−1 愛心');
+    }
+    loadPuzzle();
+  }
+
+  /* ───── 計時（以 Date.now 為準，背景暫停時會補償） ───── */
+  function startTimer() { stopTimer(); timerId = setInterval(safe(tick), 250); }
+  function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+  function tick() {
+    if (!G || G.over) return;
+    if (G.mode === 'vs') { vsTick(); return; }
+    var el = $('#gTime'); if (!el) return;
+    if (G.mode === 'timed') {
+      var left = Math.ceil((G.run.endAt - Date.now()) / 1000);
+      el.textContent = clock(left);
+      $('#gMeta').classList.toggle('warn', left <= 10);
+      if (left <= 0) endRun();
+    } else if (G.mode !== 'endless' && !G.done) {
+      el.textContent = clock((Date.now() - G.t0) / 1000);
+    }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!G || G.over) return;
+    if (document.hidden) { G.hiddenAt = Date.now(); return; }
+    if (G.hiddenAt) { var d = Date.now() - G.hiddenAt; G.hiddenAt = 0; G.t0 += d; if (G.run && G.run.endAt) G.run.endAt += d; if (G.mode === 'vs' && V && V.turnEnd && V.mode !== 'online') V.turnEnd += d; }
+  });
+
+  /* ───── 離開遊戲 ───── */
+  function doExit() {
+    stopTimer(); closeModal();
+    var back = G && G.mode === 'levels' ? 'levels' : 'home';
+    if (typeof vsDispose === 'function') vsDispose();
+    G = null; V = null;
+    showView(back);
+  }
+  function leave() { if (history.state && history.state.game) { history.back(); } else { doExit(); } }
+  function onBack() {
+    if (G && G.mode === 'vs' && !G.over) { vsConfirmLeave(); return; }
+    if (G && G.run && !G.over) { confirmModal('結束這場挑戰？', '目前的成績會被記錄下來。', '結束挑戰', 'quit'); return; }
+    leave();
+  }
+  window.addEventListener('popstate', function () {
+    if (!G) return;
+    if (G.mode === 'vs' && !G.over) { try { history.pushState({ game: 1 }, ''); } catch (e) { /* 忽略 */ } vsConfirmLeave(); return; }
+    if (G.run && !G.over) { try { history.pushState({ game: 1 }, ''); } catch (e) { /* 忽略 */ } confirmModal('結束這場挑戰？', '目前的成績會被記錄下來。', '結束挑戰', 'quit'); return; }
+    doExit();
+  });
+
+  function openIntro(mode) {
+    var t = mode === 'timed';
+    openModal('<h2 class="m-title">' + (t ? '限時挑戰' : '無盡模式') + '</h2><p class="m-sub">最佳紀錄　' + D.best[mode] + ' 題</p>' +
+      '<ol class="how">' + (t
+        ? '<li>共 ' + TIMED_SECONDS + ' 秒，每解出一題加 ' + TIMED_BONUS + ' 秒。</li><li>答錯扣 ' + TIMED_WRONG + ' 秒，提示扣 ' + TIMED_HINT + ' 秒，略過扣 ' + TIMED_SKIP + ' 秒。</li><li>題目會越來越難，撐到時間歸零為止。</li>'
+        : '<li>你有三顆愛心，答錯或略過各扣一顆。</li><li>整場共有三次提示可用。</li><li>題目一路變難，看你能連解幾題。</li>') + '</ol>' +
+      '<div class="m-btns"><button class="btn primary" data-act="go" data-arg="' + mode + '">開始</button></div>');
+  }
+
+  /* ───── 慶祝特效 ───── */
+  function burst() {
+    if (reduceMotion || !Element.prototype.animate) return;
+    var W = window.innerWidth, H = window.innerHeight;
+    for (var i = 0; i < 44; i++) {
+      var s = mk('i', 'spark' + (i % 3 === 0 ? ' gold' : ''));
+      s.style.left = (W / 2) + 'px'; s.style.top = (H * 0.4) + 'px';
+      document.body.appendChild(s);
+      var ang = Math.random() * Math.PI * 2, dist = 90 + Math.random() * Math.min(W, H) * .55;
+      var dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist + 110, rot = (Math.random() - .5) * 720;
+      (function (el) {
+        var a = el.animate([
+          { transform: 'translate(-50%,-50%) scale(.4) rotate(0deg)', opacity: 1 },
+          { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px)) scale(1) rotate(' + rot + 'deg)', opacity: 0 }
+        ], { duration: 1100 + Math.random() * 800, easing: 'cubic-bezier(.2,.7,.3,1)' });
+        a.onfinish = function () { el.remove(); };
+      })(s);
+    }
+  }
+  function initPetals() {
+    var box = $('#petals');
+    for (var i = 0; i < 10; i++) {
+      var p = mk('i', 'petal');
+      p.style.left = (Math.random() * 100) + '%';
+      p.style.setProperty('--s', (11 + Math.random() * 9).toFixed(1) + 'px');
+      p.style.setProperty('--d', (16 + Math.random() * 14).toFixed(1) + 's');
+      p.style.setProperty('--dl', (-Math.random() * 30).toFixed(1) + 's');
+      p.style.setProperty('--x', ((Math.random() < .5 ? -1 : 1) * (30 + Math.random() * 60)).toFixed(0) + 'px');
+      box.appendChild(p);
+    }
+  }
+
+  /* ───── 事件委派：所有 data-act 按鈕 ───── */
+  var ACT = {
+    daily: function () { startGame('daily'); },
+    levels: function () { showView('levels'); },
+    timed: function () { openIntro('timed'); },
+    endless: function () { openIntro('endless'); },
+    go: function (a) { startGame(a); },
+    lv: function (a) { var L = +a; if (L >= 1 && L <= Math.min(D.level, MAX_LEVEL)) startGame('levels', { level: L }); },
+    tab: function (a) { if (G) { stopTimer(); vsDispose(); G = null; V = null; closeModal(); } showView(a); },
+    back: onBack, ok: submit, hint: hint, mid: onMid,
+    vsLeave: function () { closeModal(); vsLeaving(); if (G) G.over = true; leave(); },
+    quit: function () { closeModal(); endRun(true); leave(); },
+    next: function () { startGame('levels', { level: Math.min(G.level + 1, MAX_LEVEL) }); },
+    replay: function () { if (G.mode === 'levels') startGame('levels', { level: G.level }); else startGame(G.mode); },
+    again: function () { startGame(G.mode); },
+    toHome: function () { closeModal(); leave(); },
+    toLevels: function () { closeModal(); leave(); },
+    close: closeModal,
+    sound: function () { D.set.sound = !D.set.sound; saveData(); if (D.set.sound) sfx('tap'); if (view === 'home') renderHome(); if (view === 'me') renderMe(); },
+    vib: function () { D.set.vib = !D.set.vib; saveData(); vib(30); renderMe(); },
+    theme: function () { setTheme(document.documentElement.dataset.theme === 'day' ? 'night' : 'day'); },
+    setTheme: function (a) { setTheme(a); },
+    filter: function (a) { codexFilter = a; renderCodex(); },
+    help: openHelp, install: openInstall,
+    doInstall: function () {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function () { deferredPrompt = null; closeModal(); }).catch(function () { /* 忽略 */ });
+    },
+    reset: function () { confirmModal('清除所有紀錄？', '關卡進度、成就與圖鑑都會歸零，無法復原。', '確定清除', 'doReset'); },
+    doReset: function () { D = defaults(); saveData(); applyTheme(); closeModal(); renderMe(); toast('已清除所有紀錄'); },
+    update: function () { applyUpdate(); }
+  };
+  document.addEventListener('click', safe(function (e) {
+    var el = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!el || el.disabled) return;
+    var fn = ACT[el.dataset.act];
+    if (fn) { if (el.dataset.act !== 'sound' && el.dataset.act !== 'vib') sfx('tap'); fn(el.dataset.arg); }
+  }));
+  $('#modal').addEventListener('click', function (e) { if (e.target === $('#modal') && $('#modal').dataset.dismiss === '1') closeModal(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('#modal').classList.contains('hidden') && $('#modal').dataset.dismiss === '1') closeModal();
+  });
+  window.addEventListener('resize', measureBank);
+  if (window.ResizeObserver) new ResizeObserver(measureBank).observe($('#bank'));
+  if (window.matchMedia) {
+    var mq = matchMedia('(prefers-color-scheme: light)');
+    var onMq = function () { if (D.set.theme === 'auto') applyTheme(); };
+    if (mq.addEventListener) mq.addEventListener('change', onMq); else if (mq.addListener) mq.addListener(onMq);
+  }
+
+  /* ═════ 11. AI 對戰 ═════════════════════════════════════════════════
+     規則：
+       · 棋盤為 N×N 方格。開局時，棋盤「中央列的左、右兩側」各放一個字（取自兩條成語），稱為錨字。
+       · 玩家（預設先手）與 AI 輪流把「一條四字成語」填進棋盤。成語可橫向、直向、右斜或左斜，
+         依成語的讀音順序（由左到右、由上到下）排列。
+       · 填入的成語必須「納入棋盤上已有的字」（不限字首，位置任意），經過的格子若已有字，必須與成語該位置的字相同。
+       · 成語的四個字都必須在棋盤內；超出邊界不算完成。至少要填入一個新格。
+       · 同一條成語整局只能用一次。
+       · 計分：每填入一個新格 +10 分，每多借用一個已有的字 +5 分。
+       · 輪到某方時若已無任何合法放法就跳過；連續兩次跳過（或超時）即結束，分高者勝。
+     本節分為：棋盤引擎（純函式，可獨立測試）→ AI → 畫面與流程。 */
+
+  var VS_DIRS = [
+    { dr: 0, dc: 1, name: '橫向', icon: 'arR' },
+    { dr: 1, dc: 0, name: '直向', icon: 'arD' },
+    { dr: 1, dc: 1, name: '右斜', icon: 'arDR' },
+    { dr: 1, dc: -1, name: '左斜', icon: 'arDL' }
+  ];
+  var VS_LEVELS = [
+    { n: '初學', maxDiff: 1, pick: 'random' },   // 只認得常見成語，隨機選一個
+    { n: '熟練', maxDiff: 2, pick: 'good' },     // 認得多數成語，偏向高分放法
+    { n: '高手', maxDiff: 0, pick: 'best' }      // 認得全部成語，會預判並封鎖你的出路
+  ];
+  var VS_PTS_NEW = 10, VS_PTS_LINK = 5, VS_HINT_COST = 15, VS_MAX_HINTS = 3;
+  var V = null;   // 目前這局的狀態（未對戰時為 null）
+
+  /* ───── 索引：某個字出現在哪些成語的哪個位置 ───── */
+  var BYCHAR = {}, WIDX = {};
+  WORDS.forEach(function (o, wi) {
+    WIDX[o.w] = wi;
+    for (var p = 0; p < 4; p++) { var ch = o.w.charAt(p); (BYCHAR[ch] = BYCHAR[ch] || []).push([wi, p]); }
+  });
+  function isCJK(ch) { return /[一-鿿]/.test(ch); }
+
+  /* ───── 棋盤引擎（純函式） ───── */
+  function vsNewGrid(n) { var g = []; for (var r = 0; r < n; r++) { g.push([]); for (var c = 0; c < n; c++) g[r].push(''); } return g; }
+  function vsClone(g) { return g.map(function (row) { return row.slice(); }); }
+  function vsScore(mv) { return mv.nw * VS_PTS_NEW + Math.max(0, mv.ov - 1) * VS_PTS_LINK; }
+  function vsApplyToGrid(grid, mv) { mv.cells.forEach(function (k) { if (k[3]) grid[k[0]][k[1]] = k[2]; }); }
+
+  /**
+   * 列出所有合法放法。
+   *   onlyWi：只看這一條成語（null = 全部）　maxDiff：只看難度 <= 此值的成語（0 = 不限）
+   * 做法：對棋盤上每個已有的字，找出含有該字的成語，把成語的對應位置對齊到該格，
+   *       再向四個方向延伸，檢查是否在邊界內、是否與已有字衝突、是否至少有一個新格。
+   */
+  function vsMoves(grid, n, played, onlyWi, maxDiff) {
+    var out = [], seen = {};
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        var ch = grid[r][c];
+        if (!ch) continue;
+        var occ = BYCHAR[ch];
+        if (!occ) continue;
+        for (var oi = 0; oi < occ.length; oi++) {
+          var wi = occ[oi][0], pos = occ[oi][1];
+          if (onlyWi != null && wi !== onlyWi) continue;
+          var o = WORDS[wi];
+          if (played[o.w] || (maxDiff && o.d > maxDiff)) continue;
+          for (var di = 0; di < 4; di++) {
+            var d = VS_DIRS[di], r0 = r - d.dr * pos, c0 = c - d.dc * pos;
+            var r1 = r0 + 3 * d.dr, c1 = c0 + 3 * d.dc;
+            if (r0 < 0 || c0 < 0 || r1 < 0 || c1 < 0 || r0 >= n || c0 >= n || r1 >= n || c1 >= n) continue;   // 超出邊界
+            var key = wi + '|' + r0 + '|' + c0 + '|' + di;
+            if (seen[key]) continue;
+            seen[key] = 1;
+            var ok = true, nw = 0, ov = 0, cells = [];
+            for (var k = 0; k < 4; k++) {
+              var rr = r0 + d.dr * k, cc = c0 + d.dc * k, g = grid[rr][cc], want = o.w.charAt(k);
+              if (!g) { nw++; cells.push([rr, cc, want, 1]); }
+              else if (g === want) { ov++; cells.push([rr, cc, want, 0]); }
+              else { ok = false; break; }                                                                    // 與已有的字衝突
+            }
+            if (ok && nw >= 1) out.push({ wi: wi, r: r0, c: c0, di: di, nw: nw, ov: ov, cells: cells });
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /** 玩家輸入的成語放不進去時，說明原因（noanchor／oob／conflict／full）。 */
+  function vsDiagnose(grid, n, wi) {
+    var w = WORDS[wi].w, any = false, oob = false, conflict = false;
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        var ch = grid[r][c];
+        if (!ch) continue;
+        for (var p = 0; p < 4; p++) {
+          if (w.charAt(p) !== ch) continue;
+          any = true;
+          for (var di = 0; di < 4; di++) {
+            var d = VS_DIRS[di], r0 = r - d.dr * p, c0 = c - d.dc * p, r1 = r0 + 3 * d.dr, c1 = c0 + 3 * d.dc;
+            if (r0 < 0 || c0 < 0 || r1 < 0 || c1 < 0 || r0 >= n || c0 >= n || r1 >= n || c1 >= n) { oob = true; continue; }
+            for (var k = 0; k < 4; k++) {
+              var g = grid[r0 + d.dr * k][c0 + d.dc * k];
+              if (g && g !== w.charAt(k)) { conflict = true; break; }
+            }
+          }
+        }
+      }
+    }
+    return !any ? 'noanchor' : (oob ? 'oob' : (conflict ? 'conflict' : 'full'));
+  }
+
+  /** 開局錨字：中央列的左、右各一個字（取自兩條不同的成語），並確保雙方開局都有棋可下。 */
+  // k = 錨字數：2（中央列左右各一）或 1（正中央一個）
+  function vsMakeAnchors(n, k) {
+    k = k === 1 ? 1 : 2;
+    var mid = Math.floor(n / 2), cols = k === 1 ? [mid] : [mid - 2, mid + 2];
+    var pool = WORDS.filter(function (o) { return o.d <= 2; });
+    for (var t = 0; t < 200; t++) {
+      var a = pool[Math.floor(Math.random() * pool.length)], b = pool[Math.floor(Math.random() * pool.length)];
+      if (k === 2 && a === b) continue;
+      var ca = a.w.charAt(Math.floor(Math.random() * 4)), cb = b.w.charAt(Math.floor(Math.random() * 4));
+      // 單一錨字要求更常見的字，避免開局無棋可走
+      if ((BYCHAR[ca] || []).length < (k === 1 ? 14 : 8)) continue;
+      if (k === 2 && (ca === cb || (BYCHAR[cb] || []).length < 8)) continue;
+      var g = vsNewGrid(n);
+      g[mid][cols[0]] = ca; if (k === 2) g[mid][cols[1]] = cb;
+      if (vsMoves(g, n, {}, null, 1).length >= (k === 1 ? 5 : 3) && vsMoves(g, n, {}, null, 0).length >= (k === 1 ? 10 : 6)) return { grid: g, r: mid, c: cols };
+    }
+    var g2 = vsNewGrid(n); g2[mid][cols[0]] = '心'; if (k === 2) g2[mid][cols[1]] = '人';   // 保底：極常見的字
+    return { grid: g2, r: mid, c: cols };
+  }
+
+  /* ───── AI ───── */
+  /**
+   * 依強度挑一個放法。st 只需要 { grid, n, played }。
+   *   random：隨機；good：從分數前 40% 隨機挑；
+   *   best：取分數前 24 名，逐一模擬「對手接下來最好的得分與出路數量」，選淨值最高者。
+   */
+  function vsChoose(st, moves, levelIdx) {
+    var L = VS_LEVELS[levelIdx - 1];
+    var scored = moves.map(function (m) { return { m: m, s: vsScore(m) + Math.random() * 0.01 }; });
+    scored.sort(function (a, b) { return b.s - a.s; });
+    if (L.pick === 'random') return scored[Math.floor(Math.random() * scored.length)].m;
+    if (L.pick === 'good') return scored[Math.floor(Math.random() * Math.max(1, Math.ceil(scored.length * 0.4)))].m;
+    var cand = scored.slice(0, 24), best = null;
+    cand.forEach(function (x) {
+      var g2 = vsClone(st.grid); vsApplyToGrid(g2, x.m);
+      var pl = Object.assign({}, st.played); pl[WORDS[x.m.wi].w] = 1;
+      var om = vsMoves(g2, st.n, pl, null, 0), ob = 0;
+      om.forEach(function (o) { var s = vsScore(o); if (s > ob) ob = s; });
+      x.e = x.s - 0.5 * ob - 0.4 * Math.min(om.length, 30) + Math.random() * 3;
+      if (!best || x.e > best.e) best = x;
+    });
+    return best.m;
+  }
+
+  /** 供測試：AI 對 AI 的完整模擬；每一手都用獨立程式碼驗證規則。 */
+  function vsSimulate(lvA, lvB, n, aFirst, k) {
+    var an = vsMakeAnchors(n, k), st = { grid: an.grid, n: n, played: {} };
+    var lv = [lvA, lvB], sc = [0, 0], turn = aFirst ? 0 : 1, passes = 0, moves = 0, bad = [];
+    var initial = vsClone(st.grid);
+    while (passes < 2 && moves < 200) {
+      var ms = vsMoves(st.grid, n, st.played, null, VS_LEVELS[lv[turn] - 1].maxDiff);
+      if (!ms.length) { passes++; turn = 1 - turn; continue; }
+      var mv = vsChoose(st, ms, lv[turn]);
+      // 獨立驗證
+      var w = WORDS[mv.wi].w, d = VS_DIRS[mv.di], newc = 0, ovc = 0;
+      if (st.played[w]) bad.push('重複成語 ' + w);
+      for (var k = 0; k < 4; k++) {
+        var rr = mv.r + d.dr * k, cc = mv.c + d.dc * k;
+        if (rr < 0 || cc < 0 || rr >= n || cc >= n) { bad.push('超出邊界 ' + w); break; }
+        var g = st.grid[rr][cc];
+        if (!g) newc++; else if (g === w.charAt(k)) ovc++; else bad.push('衝突 ' + w);
+      }
+      if (newc < 1) bad.push('沒有新格 ' + w);
+      if (ovc < 1) bad.push('沒有納入錨字 ' + w);
+      vsApplyToGrid(st.grid, mv); st.played[w] = 1; sc[turn] += vsScore(mv); moves++; passes = 0; turn = 1 - turn;
+    }
+    return { a: sc[0], b: sc[1], moves: moves, bad: bad, filled: st.grid.reduce(function (s, r) { return s + r.filter(Boolean).length; }, 0), cells: n * n };
+  }
+
+  /* ───── 設定 ───── */
+  function vsSet() {
+    var s = D.vs.set || {};
+    return { mode: (s.mode === 'local' || s.mode === 'online') ? s.mode : 'ai', level: s.level || 1, size: s.size || 7, anchors: s.anchors === 1 ? 1 : 2,
+      first: s.first || 'you', limit: s.limit == null ? 0 : s.limit, plimit: s.plimit || 60, grace: s.grace || 3 };
+  }
+  function seg(key, cur, opts) {
+    return '<div class="seg">' + opts.map(function (o) {
+      return '<button data-act="vsOpt" data-arg="' + key + ':' + o[0] + '" aria-pressed="' + (String(cur) === String(o[0])) + '">' + o[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function vsOther(s) { return s === 'you' ? 'ai' : 'you'; }
+  function vsNames() {
+    if (V && V.mode === 'local') return { you: '甲', ai: '乙' };
+    if (V && V.mode === 'online') return { you: '你', ai: '對手' };
+    return { you: '你', ai: 'AI' };
+  }
+  function vsMine() { return !!V && (V.mode === 'local' || V.turn === 'you'); }       // 現在輪到的人，是不是由這台裝置操作
+  function vsLater(fn, ms) {                                                            // 延後執行；棋局被同步或結束就取消
+    var my = V, ep = V.epoch;
+    setTimeout(function () { if (V === my && !V.over && V.epoch === ep) fn(); }, ms);
+  }
+  function openVsIntro() {
+    var s = vsSet(), ai = s.mode === 'ai', on = s.mode === 'online', lo = s.mode === 'local';
+    var saved = on ? vsLoadSave() : null;
+    var stat = ai ? '戰績　' + D.vs.w + ' 勝　' + D.vs.l + ' 負　' + D.vs.d + ' 平'
+      : (on ? '線上戰績　' + (D.vs.pw || 0) + ' 勝　' + (D.vs.pl || 0) + ' 負　' + (D.vs.pd || 0) + ' 平' : '兩人輪流使用同一支手機');
+    var h = '<h2 class="m-title">成語對戰</h2><p class="m-sub">' + stat + '</p>' +
+      '<div class="set"><span>對手</span>' + seg('mode', s.mode, [['ai', 'AI'], ['local', '同機雙人'], ['online', '線上連線']]) + '</div>' +
+      '<ol class="how">' +
+      '<li>' + (s.anchors === 1 ? '棋盤正中央有一個字。' : '棋盤中央左右各有一個字。') + '輪流把四字成語填進棋盤，可橫向、直向或斜向。</li>' +
+      '<li>成語必須納入棋盤上已有的字（不限字首），且不能超出邊界。</li>' +
+      '<li>每個新格 +10 分，多借用一個已有的字 +5 分。雙方都無棋可走時結束，分高者勝。</li></ol>';
+    if (ai) h += '<div class="set"><span>AI 強度</span>' + seg('level', s.level, [[1, '初學'], [2, '熟練'], [3, '高手']]) + '</div>';
+    h += '<div class="set"><span>棋盤</span>' + seg('size', s.size, [[7, '7×7'], [9, '9×9']]) + '</div>' +
+      '<div class="set"><span>錨字</span>' + seg('anchors', s.anchors, [[2, '2 個'], [1, '1 個']]) + '</div>' +
+      '<div class="set"><span>先手</span>' + seg('first', s.first, ai ? [['you', '我先'], ['ai', 'AI 先']] : (lo ? [['you', '甲先'], ['ai', '乙先']] : [['you', '我先'], ['ai', '對手先']])) + '</div>';
+    if (ai) h += '<div class="set"><span>回合限時</span>' + seg('limit', s.limit, [[0, '不限'], [60, '60 秒'], [90, '90 秒']]) + '</div>';
+    else h += '<div class="set"><span>每手限時</span>' + seg('plimit', s.plimit, [[30, '30 秒'], [60, '60 秒'], [90, '90 秒']]) + '</div>';
+    if (on) h += '<div class="set"><span>斷線等候<small>逾時判對方落敗</small></span>' + seg('grace', s.grace, [[1, '1 分'], [3, '3 分'], [5, '5 分'], [10, '10 分']]) + '</div>';
+    if (on) {
+      if (saved) h += '<div class="resume"><span>有一場未完成的線上對戰</span><button class="btn small" data-act="vsResume">繼續對戰</button></div>';
+      h += '<div class="m-btns stick"><button class="btn primary" data-act="vsHost">' + ic('users', 20) + '建立房間</button>' +
+        '<div class="joinrow"><input id="vsCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="房間碼" aria-label="房間碼">' +
+        '<button class="btn" data-act="vsJoin">加入房間</button></div></div>';
+    } else {
+      h += '<div class="m-btns stick"><button class="btn primary" data-act="vsStart">開始對戰</button></div>';
+    }
+    openModal(h);
+  }
+
+  /* ───── 畫面：棋盤與狀態 ───── */
+  function buildVsBoard() {
+    var b = $('#vsBoard');
+    b.innerHTML = '';
+    b.style.setProperty('--vn', V.n);
+    V.el = [];
+    for (var r = 0; r < V.n; r++) {
+      var row = [];
+      for (var c = 0; c < V.n; c++) {
+        var d = mk('div', 'vc');
+        d.setAttribute('role', 'gridcell');
+        d.innerHTML = '<span class="ch"></span><span class="dm"></span>';
+        b.appendChild(d); row.push(d);
+      }
+      V.el.push(row);
+    }
+  }
+  function vsPaintBoard() {
+    var pv = V.pv ? V.pv.list[V.pv.i] : null, ghost = {};
+    if (pv) pv.cells.forEach(function (k, idx) { ghost[k[0] + ',' + k[1]] = { ch: k[2], isNew: k[3], first: idx === 0 }; });
+    for (var r = 0; r < V.n; r++) {
+      for (var c = 0; c < V.n; c++) {
+        var key = r + ',' + c, el = V.el[r][c], g = V.grid[r][c], gh = ghost[key], own = V.own[r][c];
+        var show = gh && gh.isNew ? gh.ch : g;
+        el.firstChild.textContent = show;
+        el.className = 'vc' + (g ? ' fl' : '') + (own ? ' ' + own : '') + (gh ? (gh.isNew ? ' gn' : ' gh') : '') +
+          (V.lastKey && V.lastKey[key] ? ' lm' : '') + (V.drop && V.drop[key] != null ? ' drop' : '');
+        if (V.drop && V.drop[key] != null) el.style.setProperty('--i', V.drop[key]);
+        el.lastChild.innerHTML = gh && gh.first ? ic(VS_DIRS[pv.di].icon, 16) : '';
+        el.setAttribute('aria-label', '第 ' + (r + 1) + ' 列第 ' + (c + 1) + ' 行' + (show ? '，「' + show + '」' : '，空格'));
+      }
+    }
+  }
+  function vsPaintScore() {
+    var nm = vsNames();
+    if (V.mode === 'ai') nm.ai = 'AI　' + VS_LEVELS[V.level - 1].n;
+    function pill(who) {
+      return '<div class="pill2 ' + who + (V.turn === who && !V.over ? ' on' : '') + '"><span class="who"><b>' + nm[who] + '</b>' +
+        (V.first === who ? '<small>先手</small>' : '') + '</span><span class="sc">' + V.score[who] + '</span></div>';
+    }
+    $('#vsScore').innerHTML = pill('you') + '<span class="vsvs">對</span>' + pill('ai');
+  }
+  function vsPaintLast() {
+    var h = '', nm = vsNames();
+    V.log.slice(-2).forEach(function (x) {
+      h += '<div class="ll ' + x.who + '"><b>' + nm[x.who] + '</b><span class="lw">' + esc(x.w) + '</span><span class="lg">+' + x.gain + '</span>' +
+        '<span class="lm2">' + esc(x.m || '') + '</span></div>';
+    });
+    $('#vsLast').innerHTML = h || '<div class="ll hint">輸入一條含有棋盤上任一字的四字成語</div>';
+  }
+  var vsStatusTone = '';
+  function vsStatus(text, tone) {
+    var e = $('#vsStatus');
+    e.textContent = text; e.className = 'vsstatus' + (tone ? ' ' + tone : '');
+    vsStatusTone = tone || '';
+  }
+  function vsPaintRow() {
+    var row = $('#vsRow');
+    if (V.pv) {
+      var m = V.pv.list[V.pv.i], n = V.pv.list.length;
+      row.innerHTML = '<div class="pick"><button class="act" data-act="vsPrev" aria-label="上一種放法">' + ic('left', 20) + '</button>' +
+        '<div class="vspick">第 ' + (V.pv.i + 1) + ' / ' + n + ' 種放法<small>' + VS_DIRS[m.di].name + '　+' + vsScore(m) + ' 分</small></div>' +
+        '<button class="act" data-act="vsNext" aria-label="下一種放法">' + ic('right', 20) + '</button></div>' +
+        '<button class="act" data-act="vsCancel">取消</button><button class="act primary" data-act="vsPlace">' + ic('check', 20) + '放置</button>';
+    } else {
+      row.innerHTML = (V.mode === 'ai' ? '<button class="act" data-act="vsHint">' + ic('bulb', 20) + '提示<small>' + V.hints + '</small></button>' : '') +
+        '<button class="act" data-act="vsResign">' + ic('flag', 20) + '放棄</button>';
+    }
+  }
+  function vsPaintAll() { vsPaintBoard(); vsPaintScore(); vsPaintLast(); vsPaintRow(); }
+  function vsFit() {
+    var a = $('#vsArea');
+    if (!a || !V) return;
+    var s = Math.floor(Math.min(a.clientWidth - 8, a.clientHeight - 8, 480));
+    if (s > 120) $('#vsBoard').style.setProperty('--vsize', s + 'px');
+  }
+  function vsSyncViewport() {
+    var vv = window.visualViewport, root = document.documentElement;
+    root.style.setProperty('--vvh', (vv ? vv.height : window.innerHeight) + 'px');
+    root.style.setProperty('--vvtop', (vv ? vv.offsetTop : 0) + 'px');
+    vsFit();
+  }
+
+  /* ───── 流程：開局、回合、落子 ───── */
+  /** 依設定建立一局的狀態。c：{mode,n,grid,r,cols,first,limit,level,grace}；own 預設只標出錨字。 */
+  function vsMakeV(c) {
+    var own = vsNewGrid(c.n);
+    (c.cols || []).forEach(function (cc) { own[c.r][cc] = 'anc'; });
+    return { mode: c.mode, n: c.n, grid: c.grid, own: own, played: {}, score: { you: 0, ai: 0 }, first: c.first, turn: c.first, level: c.level || 1,
+      limit: c.limit || 0, grace: c.grace || 3, turnEnd: 0, busy: false, over: false, passes: 0, hints: VS_MAX_HINTS, moves: 0, seq: 0, epoch: 0,
+      log: [], lastKey: {}, drop: null, pv: null, fresh: { you: 0, ai: 0 }, pause: null, inbox: [], waitRemote: false };
+  }
+  function vsEnter() {
+    G = { mode: 'vs', level: 0, over: false, run: null, hiddenAt: 0, t0: Date.now() };
+    enterGame('vs');
+    var t = $('#v-vs .lv b'); if (t) t.textContent = V.mode === 'ai' ? 'AI 對戰' : (V.mode === 'local' ? '雙人對戰' : '線上對戰');
+    $('#vsInput').value = '';
+    buildVsBoard();
+    vsSyncViewport();
+    vsPaintAll();
+    startTimer();
+  }
+  function startVs(cfg) {
+    stopTimer(); closeModal();
+    var set = vsSet(), c;
+    if (cfg) c = cfg;                                                   // 線上：由房主決定的設定
+    else {
+      if (set.mode === 'online') { toast('請先建立或加入房間'); return; }
+      var an = vsMakeAnchors(set.size, set.anchors);
+      c = { mode: set.mode, n: set.size, grid: an.grid, r: an.r, cols: an.c, first: set.first, level: set.level, limit: set.mode === 'ai' ? set.limit : set.plimit };
+    }
+    V = vsMakeV(c);
+    vsEnter();
+    vsBeginTurn();
+  }
+
+  function vsRefreshStatus() {
+    var nm = vsNames();
+    if (!V || V.over) return;
+    if (V.mode === 'online' && V.turn === 'ai') vsStatus('等待對手出手…', 'think');
+    else if (V.mode === 'local') vsStatus('輪到 ' + nm[V.turn] + '：輸入含有棋盤上字的四字成語', '');
+    else vsStatus('輪到你：輸入含有棋盤上字的四字成語', '');
+  }
+
+  function vsBeginTurn() {
+    if (!V || V.over) return;
+    var who = V.turn, nm = vsNames(), remote = (V.mode === 'online' && who === 'ai');
+    var moves = vsMoves(V.grid, V.n, V.played, null, (V.mode === 'ai' && who === 'ai') ? VS_LEVELS[V.level - 1].maxDiff : 0);
+    if (!moves.length) {                                    // 無棋可走：跳過；連續兩次跳過就結束（線上時雙方各自算，結果一致）
+      V.passes++; V.seq++;
+      if (V.passes >= 2) { vsEnd('stuck'); return; }
+      toast(V.mode === 'ai' ? (who === 'you' ? '你已無棋可走，輪到 AI' : 'AI 想不出來，輪到你') : nm[who] + '已無棋可走，輪到' + nm[vsOther(who)]);
+      V.turn = vsOther(who); V.busy = true; V.waitRemote = false;
+      vsPaintAll(); vsSave();
+      vsLater(vsBeginTurn, reduceMotion ? 150 : 800);
+      return;
+    }
+    if (V.mode === 'ai' && who === 'ai') { V.busy = true; vsAiTurn(moves); return; }
+    V.busy = false; V.waitRemote = remote;
+    V.turnEnd = V.limit ? Date.now() + V.limit * 1000 : 0;
+    if (V.pause) V.pause.remain = V.limit * 1000;
+    vsRefreshStatus();
+    vsPaintAll(); vsSave();
+    if (remote) { vsDrainInbox(); return; }
+    if (window.matchMedia && matchMedia('(pointer:fine)').matches) { try { $('#vsInput').focus({ preventScroll: true }); } catch (e) { /* 忽略 */ } }
+  }
+
+  function vsAiTurn(moves) {
+    vsStatus('AI 思考中…', 'think'); vsPaintAll();
+    vsLater(function () { vsPlay(vsChoose(V, moves, V.level), 'ai'); }, reduceMotion ? 200 : 700 + Math.random() * 800);
+  }
+
+  /** 落子：更新棋盤與分數，播放動畫，動畫結束後換對手。線上時，自己的落子會同時送給對手。 */
+  function vsPlay(mv, who) {
+    var w = WORDS[mv.wi], gain = vsScore(mv), idx = 0, sq = V.seq, human = V.mode === 'local' || who === 'you', nm = vsNames();
+    V.busy = true; V.pv = null; V.drop = {}; V.lastKey = {}; V.waitRemote = false;
+    mv.cells.forEach(function (k) {
+      V.lastKey[k[0] + ',' + k[1]] = 1;
+      if (k[3]) { V.grid[k[0]][k[1]] = k[2]; V.own[k[0]][k[1]] = who; V.drop[k[0] + ',' + k[1]] = idx++; }
+    });
+    V.played[w.w] = 1; V.score[who] += gain; V.moves++; V.passes = 0; V.seq++;
+    V.log.push({ who: who, w: w.w, m: w.m, gain: gain });
+    if (!D.words[w.w]) { D.words[w.w] = 1; V.fresh[who]++; saveData(); }
+    if (human) $('#vsInput').value = '';
+    if (V.mode === 'online' && who === 'you') netSend({ t: 'move', seq: sq, wi: mv.wi, r: mv.r, c: mv.c, di: mv.di, h: vsHash() });
+    vsStatus(V.mode === 'ai' ? (who === 'ai' ? 'AI 填入「' + w.w + '」，' + VS_DIRS[mv.di].name : '「' + w.w + '」+' + gain + ' 分')
+      : nm[who] + '填入「' + w.w + '」，' + VS_DIRS[mv.di].name + '　+' + gain, 'ok');
+    sfx(human ? 'place' : 'ok'); vib(15);
+    vsPaintAll(); vsSave();
+    vsLater(function () { V.drop = null; V.turn = vsOther(who); vsBeginTurn(); }, reduceMotion ? 200 : 650 + idx * 90);
+  }
+
+  /** 略過一手（超時）。remote 為 true 表示是對手送來的，不必再回傳。 */
+  function vsSkip(remote) {
+    var who = V.turn, sq = V.seq, nm = vsNames();
+    V.passes++; V.seq++; V.pv = null; sfx('bad');
+    if (V.mode === 'online' && !remote) netSend({ t: 'skip', seq: sq, h: vsHash() });
+    if (V.passes >= 2) { vsEnd('timeout'); return; }
+    toast(V.mode === 'ai' ? '超時，輪到 AI' : nm[who] + '超時，輪到' + nm[vsOther(who)]);
+    V.turn = vsOther(who); V.busy = true; V.waitRemote = false; V.epoch++;
+    vsBeginTurn();
+  }
+
+  /* ───── 玩家輸入 ───── */
+  function vsCleanInput() {
+    var inp = $('#vsInput'), v = Array.from(inp.value).filter(isCJK).slice(0, 4).join('');
+    if (v !== inp.value) inp.value = v;
+  }
+  function vsCancelPreview() {
+    if (!V || !V.pv) return;
+    V.pv = null; vsPaintBoard(); vsPaintRow();
+  }
+  function vsBadFlash(msg) {
+    vsStatus(msg, 'err'); sfx('bad'); vib([30, 40, 30]);
+    var b = $('#vsBoard'); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad');
+  }
+  function vsSubmit() {
+    if (!V || V.over) return;
+    if (V.pause) { toast('連線中斷，請稍候'); return; }
+    if (V.busy || !vsMine()) { toast(V.mode === 'online' ? '還沒輪到你' : '輪到 AI，請稍候'); return; }
+    vsCleanInput();
+    var w = $('#vsInput').value;
+    if (Array.from(w).length !== 4) { vsBadFlash('請輸入四個字的成語'); return; }
+    var wi = WIDX[w];
+    if (wi == null) { vsBadFlash('題庫裡沒有「' + w + '」（請用繁體字；目前收錄 ' + WORDS.length + ' 條）'); return; }
+    if (V.played[w]) { vsBadFlash('「' + w + '」已經出現過了'); return; }
+    var mvs = vsMoves(V.grid, V.n, V.played, wi, 0);
+    if (!mvs.length) {
+      var why = vsDiagnose(V.grid, V.n, wi);
+      vsBadFlash({
+        noanchor: '棋盤上沒有「' + w + '」的任何一個字，無法納入',
+        oob: '「' + w + '」超出棋盤邊界，不算完成',
+        conflict: '「' + w + '」會撞到棋盤上不同的字',
+        full: '「' + w + '」的位置已全被填滿'
+      }[why]);
+      return;
+    }
+    mvs.sort(function (a, b) { return vsScore(b) - vsScore(a) || a.di - b.di; });
+    if (mvs.length === 1) { vsPlay(mvs[0], V.turn); return; }        // 只有一種放法：直接落子
+    V.pv = { list: mvs, i: 0 };                                       // 多種放法：預覽並讓玩家挑選
+    vsStatus('「' + w + '」有 ' + mvs.length + ' 種放法，請選擇後按「放置」', '');
+    vsPaintBoard(); vsPaintRow();
+  }
+  function vsHint() {
+    if (!V || V.over || V.busy || V.mode !== 'ai' || V.turn !== 'you') return;
+    if (V.hints <= 0) { toast('提示用完了'); return; }
+    var all = vsMoves(V.grid, V.n, V.played, null, 0);
+    if (!all.length) return;
+    var easy = all.filter(function (m) { return WORDS[m.wi].d <= 2; });
+    var pickFrom = easy.length ? easy : all, pick = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+    var list = vsMoves(V.grid, V.n, V.played, pick.wi, 0);
+    list.sort(function (a, b) { return vsScore(b) - vsScore(a) || a.di - b.di; });
+    var idx = 0;
+    for (var i = 0; i < list.length; i++) if (list[i].r === pick.r && list[i].c === pick.c && list[i].di === pick.di) idx = i;
+    V.hints--; V.score.you = Math.max(0, V.score.you - VS_HINT_COST);
+    $('#vsInput').value = WORDS[pick.wi].w;
+    V.pv = { list: list, i: idx };
+    vsStatus('提示：試試「' + WORDS[pick.wi].w + '」（−' + VS_HINT_COST + ' 分）', 'ok');
+    sfx('hint'); vsPaintAll();
+  }
+
+  /* ───── 超時、結束 ───── */
+  function vsTick() {
+    if (!V || V.over) return;
+    var el = $('#vsTime');
+    if (!el) return;
+    if (V.pause) { el.textContent = '暫停'; el.parentNode.classList.remove('warn'); return; }
+    if (V.limit && V.turnEnd && !V.busy && (V.mode !== 'ai' || V.turn === 'you')) {
+      var left = Math.ceil((V.turnEnd - Date.now()) / 1000);
+      el.textContent = clock(Math.max(0, left));
+      el.parentNode.classList.toggle('warn', left <= 10);
+      if (left <= 0 && vsMine()) vsSkip(false);
+    } else {
+      el.textContent = V.limit ? '—' : '第 ' + (V.moves + 1) + ' 手';
+      el.parentNode.classList.remove('warn');
+    }
+  }
+  function vsEnd(reason, force) {
+    if (!V || V.over) return;
+    V.over = true; V.busy = true; V.pv = null; V.pause = null; if (G) G.over = true;
+    stopTimer(); vsNetHide();
+    var nm = vsNames(), y = V.score.you, a = V.score.ai, res;
+    if (force) res = force;
+    else if (reason === 'resign') res = V.mode === 'local' ? (V.turn === 'you' ? 'lose' : 'win') : 'lose';
+    else res = y > a ? 'win' : (y < a ? 'lose' : 'draw');
+    var key = res === 'win' ? 0 : (res === 'lose' ? 1 : 2);
+    if (V.mode === 'ai') { D.vs[['w', 'l', 'd'][key]]++; if (res === 'win' && V.level === 3) D.flags.vsHard = true; }
+    else if (V.mode === 'online') { var k2 = ['pw', 'pl', 'pd'][key]; D.vs[k2] = (D.vs[k2] || 0) + 1; }
+    if (V.mode !== 'local') { D.vs.best = Math.max(D.vs.best || 0, y); D.score += Math.max(0, y); }
+    saveData(); checkAch();
+    if (V.mode === 'online') { vsClearSave(); vsNetShutdown(1500); }
+    vsPaintAll();
+    var whyMap = { stuck: '雙方都已無棋可走', timeout: '連續超時，棋局結束', oppresign: '對手放棄了', 'dc-win': '對手連線中斷逾時，判你獲勝', 'dc-lose': '你的連線中斷逾時，判對手獲勝' };
+    whyMap.resign = V.mode === 'local' ? nm[V.turn] + '選擇放棄' : '你選擇放棄';
+    var why = whyMap[reason] || '';
+    var title = V.mode === 'local' ? (res === 'draw' ? '平手' : (res === 'win' ? '甲獲勝' : '乙獲勝'))
+      : (res === 'win' ? '你贏了' : (res === 'lose' ? (reason === 'resign' ? '你認輸了' : (V.mode === 'ai' ? 'AI 獲勝' : '對手獲勝')) : '平手'));
+    sfx(res === 'win' || V.mode === 'local' && res !== 'draw' ? 'win' : 'over'); if (res === 'win') burst();
+    var rightName = V.mode === 'ai' ? 'AI　' + VS_LEVELS[V.level - 1].n : nm.ai;
+    var learned = V.fresh.you + V.fresh.ai;
+    var rec = V.mode === 'ai' ? D.vs.w + ' 勝 ' + D.vs.l + ' 負 ' + D.vs.d + ' 平' : (V.mode === 'online' ? (D.vs.pw || 0) + ' 勝 ' + (D.vs.pl || 0) + ' 負 ' + (D.vs.pd || 0) + ' 平' : '');
+    openModal('<h2 class="m-title">' + title + '</h2><p class="m-sub">' + why + '　共 ' + V.moves + ' 手</p>' +
+      '<div class="vsres"><div class="' + (res === 'win' ? 'win' : '') + '"><small>' + nm.you + '</small><b>' + y + '</b></div><span>對</span><div class="' + (res === 'lose' ? 'win' : '') + '"><small>' + rightName + '</small><b>' + a + '</b></div></div>' +
+      '<div class="m-score"><span>' + nm.you + '填入的成語</span><span>' + V.log.filter(function (x) { return x.who === 'you'; }).length + ' 條</span>' +
+      '<span>新收錄到圖鑑</span><span>' + learned + ' 條</span>' + (rec ? '<span>累計戰績</span><span>' + rec + '</span>' : '') + '</div>' +
+      '<div class="m-btns">' + (V.mode === 'online' ? '' : '<button class="btn primary" data-act="vsStart">再戰一局</button>') +
+      '<button class="btn small" data-act="toHome">回首頁</button></div>', true);
+  }
+
+  /* ═════ 真人對戰：連線層（PeerJS，點對點） ═════
+   * 房主建立房間（房間碼 4 位數），對手輸入房間碼加入。雙方各自用同一套規則驗證每一手，
+   * 每一手都帶序號與盤面雜湊；不一致時以房主的盤面為準重新同步。 */
+  var VS_PROTO = 1;
+  var VS_PEER_URLS = ['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
+  var VS_PREFIX = 'idiomchain-v1-';
+  var VS_SAVE_KEY = 'idiomChain.pvp.v1';
+  var VS_NET = { silent: 14000, ping: 4000, retry: 3000, claimAfter: 20000 };     // 偵測斷線與重試的時間（毫秒）；測試時可調短
+  var NET = null;
+
+  function PeerCls() { return window.Peer || (window.peerjs && window.peerjs.Peer); }
+  function netLoadPeer(ok, fail) {
+    if (PeerCls()) { ok(); return; }
+    var i = 0;
+    (function next() {
+      if (i >= VS_PEER_URLS.length) { fail(); return; }
+      var s = document.createElement('script'); s.src = VS_PEER_URLS[i++]; s.async = true;
+      s.onload = function () { if (PeerCls()) ok(); else next(); };
+      s.onerror = function () { s.remove(); next(); };
+      document.head.appendChild(s);
+    })();
+  }
+  function rand4() { return String(1000 + Math.floor(Math.random() * 9000)); }
+  function randToken() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
+  function vsNewNet(role) {
+    var n = { role: role, code: '', token: '', peer: null, peerId: undefined, conn: null, pending: null, pendingAt: 0, state: 'lobby', opened: false,
+      lastRx: Date.now(), lastPing: 0, lastRetry: 0, tries: 0, set: null, cfg: null, iv: null };
+    n.iv = setInterval(function () { try { netTick(); } catch (e) { report(e); } }, 1000);
+    return n;
+  }
+  function netSend(o) {
+    var n = NET;
+    if (n && n.conn && n.conn.open) { try { n.conn.send(o); } catch (e) { /* 忽略：斷線偵測會處理 */ } }
+  }
+  /** 關閉連線；delay 讓最後一則訊息（例如認輸）有時間送出去。 */
+  function vsNetShutdown(delay) {
+    var n = NET; if (!n) return;
+    NET = null; clearInterval(n.iv);
+    setTimeout(function () {
+      try { if (n.conn) n.conn.close(); } catch (e) { /* 忽略 */ }
+      try { if (n.pending) n.pending.close(); } catch (e) { /* 忽略 */ }
+      try { if (n.peer) n.peer.destroy(); } catch (e) { /* 忽略 */ }
+    }, delay || 0);
+  }
+  function vsDispose() { vsNetShutdown(800); vsNetHide(); }
+
+  /* 盤面雜湊：與視角無關（房主／對手的分數排序固定） */
+  function vsHash() {
+    var host = !NET || NET.role === 'host';
+    var s = V.grid.map(function (r) { return r.map(function (c) { return c || '·'; }).join(''); }).join('/') + '|' + (host ? V.score.you + ',' + V.score.ai : V.score.ai + ',' + V.score.you) + '|' + V.moves;
+    var h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return h;
+  }
+  function vsRemain() {
+    if (!V.limit) return 0;
+    if (V.pause) return V.pause.remain;
+    if (V.busy || !V.turnEnd) return V.limit * 1000;
+    return Math.max(0, V.turnEnd - Date.now());
+  }
+  function vsSnapshot() {
+    return { n: V.n, grid: V.grid, own: V.own, played: V.played, score: V.score, first: V.first, turn: V.drop ? vsOther(V.turn) : V.turn, passes: V.passes,
+      moves: V.moves, seq: V.seq, log: V.log, limit: V.limit, grace: V.grace, remain: vsRemain() };
+  }
+  /** 套用整份盤面。swap 為 true 時把「你／對手」互換（房主的視角換成對手的視角）。 */
+  function vsApplySnapshot(s, swap) {
+    function f(x) { return swap ? vsOther(x) : x; }
+    function fo(x) { return (x === 'you' || x === 'ai') ? f(x) : x; }
+    V.epoch++;
+    V.grid = s.grid; V.own = s.own.map(function (r) { return r.map(fo); }); V.played = s.played;
+    V.score = swap ? { you: s.score.ai, ai: s.score.you } : { you: s.score.you, ai: s.score.ai };
+    V.first = f(s.first); V.turn = f(s.turn); V.passes = s.passes; V.moves = s.moves; V.seq = s.seq;
+    V.log = s.log.map(function (x) { return { who: f(x.who), w: x.w, m: x.m, gain: x.gain }; });
+    V.limit = s.limit; V.grace = s.grace; V.pv = null; V.drop = null; V.lastKey = {}; V.inbox = []; V.waitRemote = false; V.busy = false;
+    vsBeginTurn();
+    if (V.limit && !V.busy && s.remain >= 0) V.turnEnd = Date.now() + s.remain;
+    vsPaintAll();
+  }
+  /* 存檔：重新整理或切到別的 App 被系統回收後，可以回到未完成的線上對戰 */
+  function vsSave() {
+    if (!V || V.mode !== 'online' || V.over || !NET || NET.state !== 'play') return;
+    try { localStorage.setItem(VS_SAVE_KEY, JSON.stringify({ role: NET.role, code: NET.code, token: NET.token, at: Date.now(), snap: vsSnapshot() })); } catch (e) { /* 忽略 */ }
+  }
+  function vsClearSave() { try { localStorage.removeItem(VS_SAVE_KEY); } catch (e) { /* 忽略 */ } }
+  function vsLoadSave() {
+    try {
+      var s = JSON.parse(localStorage.getItem(VS_SAVE_KEY) || 'null');
+      if (s && s.snap && s.at && Date.now() - s.at < (s.snap.grace || 3) * 60000) return s;
+    } catch (e) { /* 忽略 */ }
+    return null;
+  }
+
+  /* ── 大廳畫面 ── */
+  function lobbySet(msg, tone) {
+    var e = $('#vsLobbySt'); if (e) { e.textContent = msg; e.className = 'm-sub ' + (tone || ''); }
+  }
+  function lobbyOpen(kind) {
+    var n = NET;
+    if (kind === 'host') {
+      openModal('<h2 class="m-title">建立房間</h2><p class="m-sub" id="vsLobbySt">連線中…</p>' +
+        '<div class="lobbycode" id="vsLobbyCode" aria-live="polite">····</div>' +
+        '<p class="m-sub">請對方在「成語對戰 → 線上連線」輸入房間碼，或直接分享連結。保持此畫面開著，對方加入後會自動開始。</p>' +
+        '<div class="m-btns"><button class="btn" data-act="vsShare">' + ic('share', 20) + '分享連結</button><button class="btn small" data-act="vsLobbyCancel">取消</button></div>', false);
+    } else {
+      openModal('<h2 class="m-title">加入房間</h2><p class="m-sub" id="vsLobbySt">正在連線到房間 ' + esc(n.code) + '…</p>' +
+        '<div class="m-btns"><button class="btn small" data-act="vsLobbyCancel">取消</button></div>', false);
+    }
+  }
+  function lobbyFail(msg) {
+    var p = $('#paper');
+    if (!p || $('#modal').classList.contains('hidden')) { toast(msg); return; }
+    lobbySet(msg, 'err');
+    var b = p.querySelector('.m-btns'); if (b) b.innerHTML = '<button class="btn primary" data-act="vsLobbyCancel">返回</button>';
+  }
+  function lobbyHostShow() {
+    var c = $('#vsLobbyCode'); if (c) c.textContent = NET.code;
+    lobbySet('等待對手加入…', '');
+  }
+
+  /* ── 房主 ── */
+  function netMakeHostPeer() {
+    var n = NET; if (!n) return;
+    if (n.peer) { try { n.peer.destroy(); } catch (e) { /* 忽略 */ } }
+    var p;
+    try { p = new (PeerCls())(VS_PREFIX + n.code, { debug: 0 }); } catch (e) { lobbyFail('無法建立連線'); return; }
+    n.peer = p;
+    p.on('open', function () { if (NET !== n || n.peer !== p) return; n.opened = true; if (n.state === 'lobby') lobbyHostShow(); });
+    p.on('connection', function (c) { if (NET === n && n.peer === p) netAccept(c); });
+    p.on('error', function (err) {
+      if (NET !== n || n.peer !== p) return;
+      var t = err && err.type;
+      if (t === 'unavailable-id' && !n.opened && n.state === 'lobby' && n.tries < 8) { n.tries++; n.code = rand4(); setTimeout(netMakeHostPeer, 50); return; }
+      if (!n.opened && n.state === 'lobby') lobbyFail('建立房間失敗（' + (t || '未知原因') + '）');
+    });
+  }
+  function netAccept(c) {
+    var n = NET;
+    c.on('data', function (d) { netData(c, d); });
+    c.on('close', function () {
+      if (NET !== n || n.conn !== c) return;
+      n.conn = null;
+      if (n.state === 'lobby') lobbySet('對方離開了，繼續等待…', '');
+      else netLost();
+    });
+    c.on('error', function () { /* 由 close 處理 */ });
+  }
+  function netHostJoin(c, d) {
+    var n = NET;
+    function reject(t) { try { c.send({ t: t, nw: WORDS.length }); } catch (e) { /* 忽略 */ } setTimeout(function () { try { c.close(); } catch (e) { /* 忽略 */ } }, 300); }
+    if (d.proto !== VS_PROTO || d.nw !== WORDS.length) { reject('bad'); return; }
+    if (n.state === 'lobby') {
+      if (n.conn && n.conn.open && n.conn !== c) { reject('full'); return; }
+      n.conn = c; n.token = randToken(); n.lastRx = Date.now();
+      var set = n.set, an = vsMakeAnchors(set.size, set.anchors);
+      var cfg = { n: set.size, grid: an.grid, r: an.r, cols: an.c, first: set.first === 'you' ? 'host' : 'guest', limit: set.plimit, grace: set.grace };
+      try { c.send({ t: 'start', cfg: cfg, token: n.token, nw: WORDS.length }); } catch (e) { /* 忽略 */ }
+      n.state = 'play';
+      startVs({ mode: 'online', n: cfg.n, grid: an.grid, r: cfg.r, cols: cfg.cols, first: cfg.first === 'host' ? 'you' : 'ai', limit: cfg.limit, grace: cfg.grace });
+      vsSave();
+    } else if (d.token && d.token === n.token && V) {         // 對手斷線後以同一組憑證重新加入
+      var old = n.conn; n.conn = c; n.lastRx = Date.now();
+      if (old && old !== c) { try { old.close(); } catch (e) { /* 忽略 */ } }
+      netSend({ t: 'sync', state: vsSnapshot() });
+      netResume();
+    } else reject('full');
+  }
+  function netHostRetry() {
+    var n = NET;
+    if (!n.peer || n.peer.destroyed) netMakeHostPeer();
+    else if (n.peer.disconnected) { try { n.peer.reconnect(); } catch (e) { /* 忽略 */ } }
+  }
+
+  /* ── 加入者 ── */
+  function netMakeGuestPeer() {
+    var n = NET; if (!n) return;
+    if (n.peer) { try { n.peer.destroy(); } catch (e) { /* 忽略 */ } }
+    var p;
+    try { p = new (PeerCls())(n.peerId, { debug: 0 }); } catch (e) { lobbyFail('無法建立連線'); return; }
+    n.peer = p;
+    p.on('open', function (id) { if (NET !== n || n.peer !== p) return; n.peerId = id; n.opened = true; netGuestConnect(); });
+    p.on('error', function (err) {
+      if (NET !== n || n.peer !== p) return;
+      var t = err && err.type;
+      if (n.state === 'lobby') lobbyFail(t === 'peer-unavailable' ? '找不到房間 ' + n.code + '，請確認房間碼，並請對方保持畫面開著' : '連線失敗（' + (t || '未知原因') + '）');
+    });
+  }
+  function netGuestConnect() {
+    var n = NET; if (!n || !n.peer || n.peer.disconnected || n.peer.destroyed) return;
+    var c;
+    try { c = n.peer.connect(VS_PREFIX + n.code, { reliable: true, serialization: 'json' }); } catch (e) { return; }
+    n.pending = c; n.pendingAt = Date.now();
+    c.on('open', function () { if (NET === n) { try { c.send({ t: 'join', proto: VS_PROTO, nw: WORDS.length, token: n.token || '' }); } catch (e) { /* 忽略 */ } } });
+    c.on('data', function (d) { netData(c, d); });
+    c.on('close', function () { if (NET === n && n.conn === c) { n.conn = null; if (n.state === 'play') netLost(); } });
+    c.on('error', function () { /* 由 close 與重試處理 */ });
+  }
+  function netGuestRetry() {
+    var n = NET;
+    if (!n.peer || n.peer.destroyed) netMakeGuestPeer();
+    else if (n.peer.disconnected) { try { n.peer.reconnect(); } catch (e) { /* 忽略 */ } }
+    else if ((!n.conn || !n.conn.open) && (!n.pending || Date.now() - n.pendingAt > 8000)) netGuestConnect();
+  }
+
+  /* ── 訊息 ── */
+  function netData(c, d) {
+    var n = NET;
+    if (!n || !d || typeof d !== 'object') return;
+    if (n.role === 'host') {
+      if (d.t === 'join') { netHostJoin(c, d); return; }
+      if (c !== n.conn) return;
+    } else if (c !== n.conn) {                                         // 加入者：房主對 join 的第一則回覆
+      if (c !== n.pending) return;
+      if (d.t === 'bad') { lobbyFail('雙方的題庫版本不同（對方 ' + d.nw + ' 條、你 ' + WORDS.length + ' 條），請兩邊都更新到最新版'); return; }
+      if (d.t === 'full') {
+        if (n.state === 'lobby') lobbyFail('這個房間已經有人了，或對戰已結束');
+        else if (V && V.pause) V.pause.deadline = Date.now();          // 房間已不存在：不用再等
+        return;
+      }
+      if (d.t !== 'start' && d.t !== 'sync') return;
+      n.conn = c; n.pending = null;
+    }
+    n.lastRx = Date.now();
+    switch (d.t) {
+      case 'ping': netSend({ t: 'pong' }); break;
+      case 'move': case 'skip': if (V && !V.over) { V.inbox.push(d); vsDrainInbox(); } break;
+      case 'resign': if (V && !V.over) vsEnd('oppresign', 'win'); break;
+      case 'req': if (n.role === 'host' && V && !V.over) netSend({ t: 'sync', state: vsSnapshot() }); break;
+      case 'start':
+        if (n.role === 'guest' && n.state === 'lobby') {
+          n.token = d.token; n.state = 'play';
+          var cf = d.cfg;
+          startVs({ mode: 'online', n: cf.n, grid: cf.grid, r: cf.r, cols: cf.cols, first: cf.first === 'guest' ? 'you' : 'ai', limit: cf.limit, grace: cf.grace });
+          vsSave();
+        }
+        break;
+      case 'sync':
+        if (n.role === 'guest' && V && !V.over) { vsApplySnapshot(d.state, true); netResume(); }
+        break;
+    }
+    if (V && V.pause && d.t !== 'sync' && d.t !== 'start') netResume();   // 連線只是暫時卡住：恢復
+  }
+  function vsDrainInbox() {
+    while (V && !V.over && V.waitRemote && V.inbox.length) vsHandleRemote(V.inbox.shift());
+  }
+  function vsHandleRemote(m) {
+    if (m.seq < V.seq) return;                         // 重複的訊息
+    if (m.seq > V.seq) { vsRequestSync(); return; }    // 漏了訊息：要求同步
+    if (m.t === 'move') {
+      var list = vsMoves(V.grid, V.n, V.played, m.wi, 0), mv = null;
+      for (var i = 0; i < list.length; i++) if (list[i].r === m.r && list[i].c === m.c && list[i].di === m.di) mv = list[i];
+      if (!mv) { vsRequestSync(); return; }            // 對手送來的放法在我這邊不合法：以房主的盤面為準
+      vsPlay(mv, 'ai');
+    } else vsSkip(true);
+    if (m.h !== vsHash()) vsRequestSync();
+  }
+  function vsRequestSync() {
+    if (!NET) return;
+    if (NET.role === 'host') netSend({ t: 'sync', state: vsSnapshot() }); else netSend({ t: 'req' });
+  }
+
+  /* ── 心跳、斷線、重新連線 ── */
+  function netTick() {
+    var n = NET; if (!n) return;
+    var now = Date.now();
+    if (n.state === 'lobby') {
+      if (n.opened && now - n.lastRetry > VS_NET.retry) { n.lastRetry = now; if (n.role === 'host') netHostRetry(); }
+      return;
+    }
+    if (!V || V.over) return;
+    var up = n.conn && n.conn.open;
+    if (up) {
+      if (now - n.lastPing > VS_NET.ping) { n.lastPing = now; netSend({ t: 'ping' }); }
+      if (!V.pause && now - n.lastRx > VS_NET.silent) netLost();
+    } else if (!V.pause) netLost();
+    if (V.pause) {
+      if (now - n.lastRetry > VS_NET.retry) { n.lastRetry = now; if (n.role === 'host') netHostRetry(); else netGuestRetry(); }
+      V.pause.meOff = !navigator.onLine || !!(n.peer && n.peer.disconnected && n.role === 'guest');
+      vsPaintNet();
+      if (now >= V.pause.deadline) {
+        var me = V.pause.meOff;
+        vsEnd(me ? 'dc-lose' : 'dc-win', me ? 'lose' : 'win');
+      }
+    }
+  }
+  function netLost() {
+    if (!V || V.over || V.pause || !NET) return;
+    var now = Date.now();
+    V.pause = { at: now, remain: vsRemain(), deadline: now + V.grace * 60000, meOff: !navigator.onLine };
+    NET.lastRetry = 0;
+    vsStatus('連線中斷…', 'err');
+    vsNetShow(); vsPaintNet();
+  }
+  function netResume() {
+    if (!V || !V.pause) return;
+    var p = V.pause; V.pause = null;
+    if (V.limit && !V.busy) V.turnEnd = Date.now() + p.remain;
+    if (NET) NET.lastRx = Date.now();
+    vsNetHide(); vsRefreshStatus(); toast('已重新連線'); vsSave();
+  }
+  function vsNetShow() {
+    var el = $('#vsNet');
+    if (!el) {
+      el = mk('div', 'vsnet'); el.id = 'vsNet';
+      el.innerHTML = '<div class="box" role="alertdialog" aria-live="assertive"><div class="ico">' + ic('wifi', 30) + '</div><h3>連線中斷</h3><p id="vsNetMsg"></p>' +
+        '<div class="clk" id="vsNetClk"></div><div class="row"><button class="btn small" id="vsNetClaim" data-act="vsClaim" disabled>判我獲勝</button></div></div>';
+      $('#v-vs').appendChild(el);
+    }
+    el.classList.remove('hidden');
+  }
+  function vsNetHide() { var el = $('#vsNet'); if (el) el.classList.add('hidden'); }
+  function vsPaintNet() {
+    var p = V && V.pause; if (!p || !$('#vsNet')) return;
+    var now = Date.now(), left = Math.max(0, Math.ceil((p.deadline - now) / 1000)), since = now - p.at;
+    $('#vsNetMsg').textContent = p.meOff ? '你的網路似乎中斷了，正在重新連線。逾時會判你落敗。' : '對手斷線了，正在等他回來。逾時會判你獲勝。';
+    $('#vsNetClk').textContent = clock(left);
+    var b = $('#vsNetClaim'), can = !p.meOff && since >= VS_NET.claimAfter;
+    b.disabled = !can;
+    b.textContent = p.meOff ? '判我獲勝' : (can ? '判我獲勝' : '判勝（' + Math.max(0, Math.ceil((VS_NET.claimAfter - since) / 1000)) + ' 秒後可用）');
+  }
+
+  /* ── 從大廳進入 ── */
+  function netReady() {
+    if (!navigator.onLine) { toast('目前沒有網路，無法線上連線'); return false; }
+    return true;
+  }
+  function vsHost() {
+    if (!netReady()) return;
+    vsDispose();
+    NET = vsNewNet('host'); NET.set = vsSet(); NET.code = rand4();
+    lobbyOpen('host');
+    netLoadPeer(netMakeHostPeer, function () { lobbyFail('無法載入連線元件，請確認網路後再試'); });
+  }
+  function vsJoin(code) {
+    code = String(code || '').replace(/\D/g, '');
+    if (code.length !== 4) { toast('請輸入 4 位數房間碼'); return; }
+    if (!netReady()) return;
+    vsDispose();
+    NET = vsNewNet('guest'); NET.code = code;
+    lobbyOpen('guest');
+    netLoadPeer(netMakeGuestPeer, function () { lobbyFail('無法載入連線元件，請確認網路後再試'); });
+  }
+  /** 從存檔回到未完成的線上對戰 */
+  function vsResume() {
+    var sv = vsLoadSave();
+    if (!sv) { toast('沒有可繼續的對戰'); openVsIntro(); return; }
+    if (!netReady()) return;
+    vsDispose(); stopTimer(); closeModal();
+    var s = sv.snap;
+    V = vsMakeV({ mode: 'online', n: s.n, grid: s.grid, r: 0, cols: [], first: s.first, limit: s.limit, grace: s.grace });
+    NET = vsNewNet(sv.role); NET.code = sv.code; NET.token = sv.token; NET.state = 'play';
+    vsEnter();
+    vsApplySnapshot(s, false);
+    var now = Date.now();
+    V.pause = { at: now, remain: s.remain, deadline: sv.at + (s.grace || 3) * 60000, meOff: true };
+    vsNetShow(); vsPaintNet(); vsStatus('正在重新連線…', 'err');
+    netLoadPeer(function () { if (NET) { if (NET.role === 'host') netMakeHostPeer(); else netMakeGuestPeer(); } }, function () { /* 由 netTick 重試 */ });
+  }
+  function vsConfirmLeave() {
+    confirmModal('離開對戰？', V && V.mode === 'online' ? '離開視同認輸，並會通知對手。' : '離開不會記錄勝負。', '離開', 'vsLeave');
+  }
+  function vsLeaving() {
+    if (V && V.mode === 'online' && !V.over) {
+      netSend({ t: 'resign' });
+      V.over = true; D.vs.pl = (D.vs.pl || 0) + 1; saveData(); vsClearSave();
+    }
+  }
+
+  /* ───── 事件 ───── */
+  ACT.vs = openVsIntro;
+  ACT.vsStart = function () { if (vsSet().mode === 'online') vsHost(); else startVs(); };
+  ACT.vsHost = vsHost;
+  ACT.vsJoin = function () { var e = $('#vsCode'); vsJoin(e ? e.value : ''); };
+  ACT.vsResume = vsResume;
+  ACT.vsLobbyCancel = function () { vsDispose(); closeModal(); openVsIntro(); };
+  ACT.vsShare = function () {
+    if (!NET || !NET.code) return;
+    var url = location.origin + location.pathname + '?room=' + NET.code, text = '來跟我玩成語接龍對戰！房間碼 ' + NET.code;
+    if (navigator.share) { navigator.share({ title: '成語對戰', text: text, url: url }).catch(function () { /* 使用者取消 */ }); return; }
+    try { navigator.clipboard.writeText(text + '\n' + url).then(function () { toast('連結已複製'); }, function () { toast('房間碼：' + NET.code); }); } catch (e) { toast('房間碼：' + NET.code); }
+  };
+  ACT.vsClaim = function () {
+    var p = V && V.pause;
+    if (p && !p.meOff && Date.now() - p.at >= VS_NET.claimAfter) vsEnd('dc-win', 'win');
+  };
+  ACT.vsOpt = function (a) {
+    var p = a.split(':'), s = D.vs.set || (D.vs.set = {});
+    s[p[0]] = (p[0] === 'first' || p[0] === 'mode') ? p[1] : Number(p[1]);
+    saveData(); openVsIntro();
+  };
+  ACT.vsSend = vsSubmit;
+  ACT.vsHint = vsHint;
+  ACT.vsCancel = vsCancelPreview;
+  ACT.vsPrev = function () { if (V && V.pv) { V.pv.i = (V.pv.i + V.pv.list.length - 1) % V.pv.list.length; vsPaintBoard(); vsPaintRow(); } };
+  ACT.vsNext = function () { if (V && V.pv) { V.pv.i = (V.pv.i + 1) % V.pv.list.length; vsPaintBoard(); vsPaintRow(); } };
+  ACT.vsPlace = function () { if (V && V.pv && !V.busy && vsMine()) vsPlay(V.pv.list[V.pv.i], V.turn); };
+  ACT.vsResign = function () {
+    if (!V || V.over || (V.busy && !V.pause)) return;
+    var nm = vsNames();
+    confirmModal('放棄這一局？', V.mode === 'local' ? nm[V.turn] + '放棄，由' + nm[vsOther(V.turn)] + '獲勝。' : (V.mode === 'online' ? '放棄會算你落敗，並通知對手。' : '放棄會算你落敗。'), '放棄', 'vsDoResign');
+  };
+  ACT.vsDoResign = function () { closeModal(); if (V && V.mode === 'online') netSend({ t: 'resign' }); vsEnd('resign'); };
+
+  (function bindVs() {
+    var inp = $('#vsInput'), composing = false;       // 輸入法組字中不要處理，否則會打斷選字
+    inp.addEventListener('compositionstart', function () { composing = true; });
+    inp.addEventListener('compositionend', function () { composing = false; vsCleanInput(); vsCancelPreview(); });
+    inp.addEventListener('input', function () { if (composing) return; vsCleanInput(); vsCancelPreview(); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); vsSubmit(); } });
+    if (window.visualViewport) { visualViewport.addEventListener('resize', vsSyncViewport); visualViewport.addEventListener('scroll', vsSyncViewport); }
+    window.addEventListener('resize', vsSyncViewport);
+    if (window.ResizeObserver) new ResizeObserver(vsFit).observe($('#vsArea'));
+    window.addEventListener('pagehide', function () { try { vsSave(); } catch (e) { /* 忽略 */ } });
+    document.addEventListener('visibilitychange', function () {          // 切回畫面時立刻檢查連線
+      if (!document.hidden && NET) { NET.lastRetry = 0; try { netTick(); } catch (e) { /* 忽略 */ } }
+    });
+    window.addEventListener('online', function () { if (NET) NET.lastRetry = 0; });
+  })();
+
+
+  /* ═════ 9. 成就已於第 7 節定義；此處為 PWA ═════ */
+  /* ═════ 10. PWA：安裝提示、Service Worker、更新提示 ═════ */
+  var waitingWorker = null, updating = false;
+  function showUpdate(worker) {
+    waitingWorker = worker;
+    $('#update').classList.remove('hidden');
+  }
+  function applyUpdate() {
+    if (!waitingWorker) { location.reload(); return; }
+    updating = true;
+    waitingWorker.postMessage('SKIP_WAITING');
+    setTimeout(function () { if (updating) location.reload(); }, 3000);   // 保險：3 秒內沒切換就直接重新整理
+  }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredPrompt = e; });
+  window.addEventListener('appinstalled', function () { deferredPrompt = null; toast('已安裝，可以從主畫面開啟'); });
+
+  function registerSW() {
+    var secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if (!('serviceWorker' in navigator) || !secure) return;
+    navigator.serviceWorker.register('./sw.js').then(function (reg) {
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+      reg.addEventListener('updatefound', function () {
+        var nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', function () {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) showUpdate(nw);
+        });
+      });
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () { /* 離線時略過 */ }); });
+    }).catch(function (err) { if (window.console) console.warn('Service Worker 註冊失敗', err); });
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (updating) location.reload();     // 只在使用者按下「立即更新」後才重新載入，避免首次安裝時多餘的重整
+    });
+  }
+
+  /* ═════ 啟動 ═════ */
+  function init() {
+    applyTheme();
+    hydrateIcons(document);
+    initPetals();
+    var qs = new URLSearchParams(location.search);
+    if (qs.get('room')) { showView('home'); var rc = qs.get('room'); try { history.replaceState(null, '', location.pathname); } catch (e) { /* 忽略 */ } setTimeout(function () { try { D.vs.set = D.vs.set || {}; D.vs.set.mode = 'online'; vsJoin(rc); } catch (e) { report(e); } }, 1200); }
+    else if (qs.get('m') === 'daily') { showView('home'); startGame('daily'); }
+    else showView('home');
+    registerSW();
+    var sp = $('#splash');
+    if (sp) setTimeout(function () { sp.classList.add('out'); setTimeout(function () { sp.remove(); }, 600); }, reduceMotion ? 50 : 900);
+    window.__idiomChain = { ready: true, words: WORDS.length, state: function () { return G; }, gen: genPuzzle, cfg: cfgFor, check: checkPuzzle, level: levelPuzzle, bank: function () { return WORDS.length; },
+      vs: { net: { cfg: VS_NET, get: function () { return NET; } }, host: vsHost, join: vsJoin, resume: vsResume, moves: vsMoves, sim: vsSimulate, anchors: vsMakeAnchors, diagnose: vsDiagnose, score: vsScore, state: function () { return V; }, words: WORDS },
+      rand: function (L) { var p = genPuzzle(cfgFor(L), 'x-' + Math.random(), D.recent); pushRecent(p.names); return p; } };   // 供自動化測試使用
+  }
+  try { init(); } catch (e) { report(e); var sp0 = $('#splash'); if (sp0) sp0.remove(); }
+})();
+
+</script>
+</body>
+</html>

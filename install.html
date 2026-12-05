@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>安裝「成語接龍」APP</title>
+<meta name="theme-color" content="#0B1530" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F6F2E7" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/png" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<style>
+/* 預設為淺色；使用者系統為深色模式時自動切換 */
+:root{--bg:#F6F2E7;--fg:#1A2236;--mute:#52627F;--card:#FFFFFF;--line:rgba(143,100,23,.35);--gold:#8F6417;--btn0:#F6DDA5;--btn1:#D3A552;--btnfg:#2B1D08;--qr:#0B1530}
+@media (prefers-color-scheme:dark){:root{--bg:#0B1530;--fg:#F3EEDD;--mute:#B9C6DD;--card:#13264A;--line:rgba(221,182,110,.45);--gold:#DDB66E}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 17px/1.75 "Noto Serif TC","Songti TC","PMingLiU","MingLiU",serif;
+  padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+main{max-width:760px;margin:0 auto}
+h1{margin:6px 0 4px;font:700 30px/1.3 "LXGW WenKai TC","Kaiti TC","BiauKai",serif;letter-spacing:.12em;color:var(--gold)}
+.lead{margin:0 0 20px;color:var(--mute)}
+.hero{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center;padding:22px;border:1.5px solid var(--line);border-radius:22px;background:var(--card)}
+.qr{width:200px;height:200px;padding:10px;border-radius:14px;background:#fff;display:block}
+.qr svg{display:block;width:100%;height:100%}
+.url{word-break:break-all;margin:0 0 12px;font:600 16px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 20px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--fg);font:700 16px inherit;font-family:inherit;text-decoration:none;cursor:pointer}
+.btn.primary{border:0;color:var(--btnfg);background:linear-gradient(180deg,var(--btn0),var(--btn1))}
+.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}
+.card{padding:18px 18px 12px;border:1.5px solid var(--line);border-radius:18px;background:var(--card)}
+.card h2{margin:0 0 6px;font:700 21px/1.3 "LXGW WenKai TC","Kaiti TC",serif;letter-spacing:.08em;display:flex;align-items:center;gap:8px}
+.card h2 svg{width:24px;height:24px;fill:none;stroke:var(--gold);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.card .sub{margin:0 0 6px;font-size:14px;color:var(--mute)}
+.card ol{margin:0;padding-left:22px}
+.card li{margin:4px 0}
+.note{margin:22px 0 0;font-size:15px;color:var(--mute)}
+#msg{min-height:1.6em;margin:10px 0 0;color:var(--gold);font-weight:600}
+@media (max-width:720px){.hero{grid-template-columns:1fr;justify-items:center;text-align:center}.btns{justify-content:center}.grid{grid-template-columns:1fr}}
+@media print{
+  :root{--bg:#fff;--fg:#000;--mute:#333;--card:#fff;--line:#999;--gold:#000}
+  .btns,#msg{display:none}
+  .grid{grid-template-columns:repeat(3,1fr)}
+  .card,.hero{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>安裝「成語接龍」</h1>
+  <p class="lead">掃描 QR Code 或開啟連結，再依裝置加到主畫面，之後就能像一般 APP 一樣離線遊玩。</p>
+
+  <section class="hero">
+    <div class="qr" role="img" aria-label="安裝網址的 QR Code：https://mathedu-prog.github.io/idiom-chain/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" shape-rendering="crispEdges"><rect width="41" height="41" fill="#fff"/><path d="M4 4h7v1h-7zM12 4h3v1h-3zM16 4h2v1h-2zM19 4h1v1h-1zM21 4h3v1h-3zM25 4h3v1h-3zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM15 5h2v1h-2zM18 5h3v1h-3zM22 5h2v1h-2zM25 5h4v1h-4zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h2v1h-2zM15 6h1v1h-1zM17 6h1v1h-1zM21 6h3v1h-3zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h3v1h-3zM16 7h3v1h-3zM20 7h3v1h-3zM26 7h2v1h-2zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h2v1h-2zM16 8h2v1h-2zM19 8h2v1h-2zM22 8h1v1h-1zM24 8h1v1h-1zM26 8h3v1h-3zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM13 9h1v1h-1zM16 9h4v1h-4zM22 9h2v1h-2zM25 9h4v1h-4zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM12 11h1v1h-1zM14 11h3v1h-3zM18 11h6v1h-6zM25 11h1v1h-1zM27 11h2v1h-2zM5 12h2v1h-2zM8 12h1v1h-1zM10 12h2v1h-2zM13 12h3v1h-3zM20 12h2v1h-2zM24 12h2v1h-2zM27 12h2v1h-2zM30 12h1v1h-1zM32 12h5v1h-5zM7 13h2v1h-2zM12 13h1v1h-1zM15 13h7v1h-7zM25 13h2v1h-2zM28 13h4v1h-4zM36 13h1v1h-1zM4 14h1v1h-1zM10 14h2v1h-2zM14 14h1v1h-1zM16 14h1v1h-1zM18 14h2v1h-2zM22 14h1v1h-1zM25 14h2v1h-2zM28 14h2v1h-2zM31 14h1v1h-1zM34 14h3v1h-3zM8 15h1v1h-1zM11 15h3v1h-3zM16 15h1v1h-1zM18 15h1v1h-1zM21 15h2v1h-2zM24 15h4v1h-4zM30 15h1v1h-1zM32 15h1v1h-1zM35 15h1v1h-1zM6 16h3v1h-3zM10 16h1v1h-1zM13 16h1v1h-1zM15 16h1v1h-1zM20 16h1v1h-1zM22 16h1v1h-1zM24 16h2v1h-2zM27 16h4v1h-4zM33 16h1v1h-1zM9 17h1v1h-1zM11 17h1v1h-1zM16 17h1v1h-1zM19 17h1v1h-1zM22 17h2v1h-2zM25 17h1v1h-1zM28 17h4v1h-4zM36 17h1v1h-1zM4 18h1v1h-1zM7 18h6v1h-6zM14 18h1v1h-1zM21 18h2v1h-2zM29 18h1v1h-1zM31 18h1v1h-1zM33 18h4v1h-4zM4 19h1v1h-1zM6 19h1v1h-1zM8 19h1v1h-1zM11 19h1v1h-1zM13 19h1v1h-1zM15 19h3v1h-3zM19 19h3v1h-3zM24 19h3v1h-3zM28 19h1v1h-1zM30 19h1v1h-1zM32 19h1v1h-1zM35 19h1v1h-1zM4 20h1v1h-1zM7 20h1v1h-1zM9 20h3v1h-3zM14 20h1v1h-1zM16 20h5v1h-5zM22 20h9v1h-9zM5 21h3v1h-3zM9 21h1v1h-1zM12 21h1v1h-1zM14 21h1v1h-1zM16 21h1v1h-1zM20 21h1v1h-1zM22 21h1v1h-1zM24 21h1v1h-1zM28 21h4v1h-4zM35 21h2v1h-2zM7 22h2v1h-2zM10 22h1v1h-1zM12 22h2v1h-2zM15 22h1v1h-1zM18 22h5v1h-5zM26 22h1v1h-1zM28 22h1v1h-1zM34 22h3v1h-3zM5 23h1v1h-1zM8 23h1v1h-1zM12 23h3v1h-3zM16 23h2v1h-2zM20 23h1v1h-1zM24 23h2v1h-2zM27 23h2v1h-2zM31 23h2v1h-2zM35 23h1v1h-1zM4 24h3v1h-3zM9 24h3v1h-3zM13 24h5v1h-5zM19 24h3v1h-3zM23 24h3v1h-3zM28 24h3v1h-3zM33 24h1v1h-1zM35 24h2v1h-2zM6 25h1v1h-1zM8 25h2v1h-2zM13 25h4v1h-4zM18 25h2v1h-2zM28 25h3v1h-3zM33 25h1v1h-1zM35 25h2v1h-2zM4 26h1v1h-1zM6 26h1v1h-1zM10 26h2v1h-2zM14 26h2v1h-2zM17 26h1v1h-1zM20 26h2v1h-2zM24 26h1v1h-1zM29 26h1v1h-1zM31 26h2v1h-2zM35 26h2v1h-2zM5 27h1v1h-1zM7 27h2v1h-2zM12 27h1v1h-1zM14 27h1v1h-1zM17 27h2v1h-2zM20 27h2v1h-2zM24 27h4v1h-4zM31 27h3v1h-3zM36 27h1v1h-1zM4 28h1v1h-1zM8 28h5v1h-5zM14 28h1v1h-1zM17 28h2v1h-2zM23 28h3v1h-3zM27 28h6v1h-6zM12 29h3v1h-3zM16 29h1v1h-1zM18 29h2v1h-2zM21 29h1v1h-1zM24 29h3v1h-3zM28 29h1v1h-1zM32 29h2v1h-2zM36 29h1v1h-1zM4 30h7v1h-7zM12 30h1v1h-1zM15 30h1v1h-1zM17 30h1v1h-1zM20 30h1v1h-1zM24 30h1v1h-1zM26 30h3v1h-3zM30 30h1v1h-1zM32 30h1v1h-1zM34 30h3v1h-3zM4 31h1v1h-1zM10 31h1v1h-1zM13 31h1v1h-1zM16 31h1v1h-1zM18 31h2v1h-2zM22 31h1v1h-1zM25 31h2v1h-2zM28 31h1v1h-1zM32 31h1v1h-1zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h4v1h-4zM17 32h2v1h-2zM24 32h2v1h-2zM28 32h6v1h-6zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM13 33h2v1h-2zM17 33h2v1h-2zM22 33h1v1h-1zM24 33h2v1h-2zM32 33h1v1h-1zM34 33h3v1h-3zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM12 34h4v1h-4zM18 34h2v1h-2zM22 34h1v1h-1zM26 34h1v1h-1zM28 34h1v1h-1zM32 34h1v1h-1zM36 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM12 35h1v1h-1zM14 35h1v1h-1zM18 35h1v1h-1zM23 35h1v1h-1zM25 35h1v1h-1zM27 35h2v1h-2zM32 35h1v1h-1zM35 35h1v1h-1zM4 36h7v1h-7zM14 36h3v1h-3zM18 36h6v1h-6zM25 36h1v1h-1zM27 36h2v1h-2zM30 36h1v1h-1zM32 36h1v1h-1zM35 36h2v1h-2z" fill="#0B1530"/></svg></div>
+    <div>
+      <p class="url" id="url">https://mathedu-prog.github.io/idiom-chain/</p>
+      <div class="btns">
+        <button class="btn primary" id="copy" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>複製連結</button>
+        <a class="btn" id="open" href="https://mathedu-prog.github.io/idiom-chain/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>直接開啟</a>
+        <button class="btn" id="print" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>列印此頁</button>
+      </div>
+      <p id="msg" role="status"></p>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>iPhone／iPad</h2>
+      <p class="sub">請使用 Safari 開啟</p>
+      <ol><li>點下方工具列的「分享」圖示</li><li>向下捲動，選「加入主畫面」</li><li>按右上角「新增」</li></ol>
+    </section>
+    <section class="card">
+      <h2><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>Android</h2>
+      <p class="sub">請使用 Chrome 開啟</p>
+      <ol><li>點右上角「⋮」選單</li><li>選「安裝應用程式」</li><li>按「安裝」確認</li></ol>
+    </section>
+    <section class="card">
+      <h2><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>電腦</h2>
+      <p class="sub">Chrome 或 Edge</p>
+      <ol><li>點網址列右側的「安裝」圖示</li><li>按「安裝」確認</li><li>從桌面或開始選單開啟</li></ol>
+    </section>
+  </div>
+  <p class="note">安裝後首次開啟需要連線，之後即使沒有網路也能遊玩。遊戲紀錄存在各自裝置上，不會跨裝置同步。</p>
+</main>
+<script>
+(function () {
+  var URL_TEXT = 'https://mathedu-prog.github.io/idiom-chain/', msg = document.getElementById('msg');
+  function say(t) { msg.textContent = t; setTimeout(function () { msg.textContent = ''; }, 2500); }
+  document.getElementById('copy').addEventListener('click', function () {
+    function fallback() {
+      try {
+        var ta = document.createElement('textarea'); ta.value = URL_TEXT; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select(); var ok = document.execCommand('copy'); document.body.removeChild(ta);
+        say(ok ? '已複製連結' : '無法自動複製，請長按網址手動複製');
+      } catch (e) { say('無法自動複製，請長按網址手動複製'); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(URL_TEXT).then(function () { say('已複製連結'); }).catch(fallback);
+    else fallback();
+  });
+  document.getElementById('print').addEventListener('click', function () { window.print(); });
+})();
+</script>
+</body>
+</html>
