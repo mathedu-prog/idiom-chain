@@ -1056,7 +1056,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       (isStandalone() ? '' : '<button class="linkbtn" data-act="install">' + ic('download', 18) + ' 安裝</button>') + '</div>' +
       '<div class="set"><span>玩法說明</span><button class="linkbtn" data-act="help">查看</button></div>' +
       '<div class="set"><span>清除所有紀錄<small>無法復原</small></span><button class="linkbtn danger" data-act="reset">' + ic('trash', 18) + ' 清除</button></div>' +
-      '<p class="ver">成語接龍　版本 v11<br>題庫 ' + WORDS.length + ' 條成語</p>';
+      '<p class="ver">成語接龍　版本 v12<br>題庫 ' + WORDS.length + ' 條成語</p>';
     $('#v-me').innerHTML = h;
   }
 
@@ -1804,7 +1804,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       '<ol class="how">' +
       '<li>' + (s.anchors === 1 ? '棋盤正中央有一個字。' : '棋盤中央左右各有一個字。') + '輪流把四字成語填進棋盤，可往八個方向填：橫、直、斜，也可以由右到左、由下而上。</li>' +
       '<li>成語必須納入棋盤上已有的字（不限字首），且不能超出邊界。</li>' +
-      '<li>每個新格 +10 分，多借用一個已有的字 +5 分。雙方都無棋可走時結束，分高者勝。</li></ol>';
+      '<li>每個新格 +10 分，多借用一個已有的字 +5 分。想不出來可「跳過」；連續跳過兩次、或雙方都無棋可走時，依分數結算，分高者勝。</li></ol>';
     if (ai) h += '<div class="set"><span>AI 強度</span>' + seg('level', s.level, [[1, '初學'], [2, '熟練'], [3, '高手']]) + '</div>';
     h += '<div class="set"><span>棋盤</span>' + seg('size', s.size, [[7, '7×7'], [9, '9×9']]) + '</div>' +
       '<div class="set"><span>錨字</span>' + seg('anchors', s.anchors, [[2, '2 個'], [1, '1 個']]) + '</div>' +
@@ -1871,7 +1871,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       h += '<div class="ll ' + x.who + '"><b>' + nm[x.who] + '</b><span class="lw">' + esc(x.w) + '</span><span class="lg">+' + x.gain + '</span>' +
         '<span class="lm2">' + esc(x.m || '') + '</span></div>';
     });
-    $('#vsLast').innerHTML = h || '<div class="ll hint">輸入一條含有棋盤上任一字的四字成語</div>';
+    $('#vsLast').innerHTML = h || '<div class="ll hint">輸入一條含有棋盤上任一字的四字成語；想不出來可按「跳過」</div>';
   }
   var vsStatusTone = '';
   function vsStatus(text, tone) {
@@ -1889,6 +1889,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
         '<button class="act" data-act="vsCancel">取消</button><button class="act primary" data-act="vsPlace">' + ic('check', 20) + '放置</button>';
     } else {
       row.innerHTML = (V.sug ? V.sug.map(function (x) { return '<button class="act" data-act="vsUse" data-arg="' + x + '">改用「' + x + '」</button>'; }).join('') : '') + (V.mode === 'ai' ? '<button class="act" data-act="vsHint">' + ic('bulb', 20) + '提示<small>' + V.hints + '</small></button>' : '') +
+        '<button class="act" data-act="vsPass">' + ic('arR', 20) + (V.passes >= 1 || V.skips[V.turn] >= 1 ? '結算' : '跳過') + '</button>' +
         '<button class="act" data-act="vsResign">' + ic('flag', 20) + '放棄</button>';
     }
   }
@@ -1912,7 +1913,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     var own = vsNewGrid(c.n);
     (c.cols || []).forEach(function (cc) { own[c.r][cc] = 'anc'; });
     return { mode: c.mode, n: c.n, grid: c.grid, own: own, played: {}, score: { you: 0, ai: 0 }, first: c.first, turn: c.first, level: c.level || 1,
-      limit: c.limit || 0, grace: c.grace || 3, turnEnd: 0, busy: false, over: false, passes: 0, hints: VS_MAX_HINTS, moves: 0, seq: 0, epoch: 0,
+      limit: c.limit || 0, grace: c.grace || 3, turnEnd: 0, busy: false, over: false, passes: 0, skips: { you: 0, ai: 0 }, hints: VS_MAX_HINTS, moves: 0, seq: 0, epoch: 0,
       log: [], lastKey: {}, drop: null, pv: null, fresh: { you: 0, ai: 0 }, pause: null, inbox: [], waitRemote: false };
   }
   function vsEnter() {
@@ -1983,7 +1984,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       V.lastKey[k[0] + ',' + k[1]] = 1;
       if (k[3]) { V.grid[k[0]][k[1]] = k[2]; V.own[k[0]][k[1]] = who; V.drop[k[0] + ',' + k[1]] = idx++; }
     });
-    V.played[w.w] = 1; V.score[who] += gain; V.moves++; V.passes = 0; V.seq++;
+    V.played[w.w] = 1; V.score[who] += gain; V.moves++; V.passes = 0; V.skips[who] = 0; V.seq++;
     V.log.push({ who: who, w: w.w, m: w.m, gain: gain });
     if (!D.words[w.w]) { D.words[w.w] = 1; V.fresh[who]++; saveData(); }
     if (human) $('#vsInput').value = '';
@@ -1995,15 +1996,23 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     vsLater(function () { V.drop = null; V.turn = vsOther(who); vsBeginTurn(); }, reduceMotion ? 200 : 650 + idx * 90);
   }
 
-  /** 略過一手（超時）。remote 為 true 表示是對手送來的，不必再回傳。 */
-  function vsSkip(remote) {
+  /** 略過一手（超時或自己按「跳過」）。remote 為 true 表示是對手送來的，不必再回傳。
+   *  結束條件：連續兩手都沒人落子，或同一個人連續跳過兩次 → 依分數結算。 */
+  function vsSkip(remote, manual) {
     var who = V.turn, sq = V.seq, nm = vsNames();
-    V.passes++; V.seq++; V.pv = null; sfx('bad');
-    if (V.mode === 'online' && !remote) netSend({ t: 'skip', seq: sq, h: vsHash() });
-    if (V.passes >= 2) { vsEnd('timeout'); return; }
-    toast(V.mode === 'ai' ? '超時，輪到 AI' : nm[who] + '超時，輪到' + nm[vsOther(who)]);
+    V.passes++; V.skips[who]++; V.seq++; V.pv = null; V.sug = null; sfx('bad');
+    if (V.mode === 'online' && !remote) netSend({ t: 'skip', seq: sq, h: vsHash(), why: manual ? 'pass' : 'timeout' });
+    if (V.passes >= 2 || V.skips[who] >= 2) { vsEnd(manual ? 'pass' : 'timeout'); return; }
+    toast(V.mode === 'ai' ? (manual ? '你跳過了這一手，輪到 AI' : '超時，輪到 AI') : nm[who] + (manual ? '跳過了這一手，輪到' : '超時，輪到') + nm[vsOther(who)]);
     V.turn = vsOther(who); V.busy = true; V.waitRemote = false; V.epoch++;
     vsBeginTurn();
+  }
+  /** 玩家按「跳過／結算」。對手剛好無棋可走時，直接結算。 */
+  function vsPassAsk() {
+    if (!V || V.over || V.busy || V.pause || !vsMine()) return;
+    if (V.passes >= 1 || V.skips[V.turn] >= 1) {
+      confirmModal('結算這一局？', V.passes >= 1 ? '對手已經沒有可走的了。現在結算，會依目前分數決定勝負。' : '再跳過一次就會依目前分數結算。', '結算', 'vsDoPass');
+    } else vsSkip(false, true);
   }
 
   /* ───── 玩家輸入 ───── */
@@ -2103,7 +2112,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       var left = Math.ceil((V.turnEnd - Date.now()) / 1000);
       el.textContent = clock(Math.max(0, left));
       el.parentNode.classList.toggle('warn', left <= 10);
-      if (left <= 0 && vsMine()) vsSkip(false);
+      if (left <= 0 && vsMine()) vsSkip(false, false);
     } else {
       el.textContent = V.limit ? '—' : '第 ' + (V.moves + 1) + ' 手';
       el.parentNode.classList.remove('warn');
@@ -2124,7 +2133,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     saveData(); checkAch();
     if (V.mode === 'online') { vsClearSave(); vsNetShutdown(1500); }
     vsPaintAll();
-    var whyMap = { stuck: '雙方都已無棋可走', timeout: '連續超時，棋局結束', oppresign: '對手放棄了', 'dc-win': '對手連線中斷逾時，判你獲勝', 'dc-lose': '你的連線中斷逾時，判對手獲勝' };
+    var whyMap = { stuck: '雙方都已無棋可走', timeout: '連續超時，依分數結算', pass: '連續跳過，依分數結算', oppresign: '對手放棄了', 'dc-win': '對手連線中斷逾時，判你獲勝', 'dc-lose': '你的連線中斷逾時，判對手獲勝' };
     whyMap.resign = V.mode === 'local' ? nm[V.turn] + '選擇放棄' : '你選擇放棄';
     var why = whyMap[reason] || '';
     var title = V.mode === 'local' ? (res === 'draw' ? '平手' : (res === 'win' ? '甲獲勝' : '乙獲勝'))
@@ -2144,7 +2153,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
   /* ═════ 真人對戰：連線層（PeerJS，點對點） ═════
    * 房主建立房間（房間碼 4 位數），對手輸入房間碼加入。雙方各自用同一套規則驗證每一手，
    * 每一手都帶序號與盤面雜湊；不一致時以房主的盤面為準重新同步。 */
-  var VS_PROTO = 2;
+  var VS_PROTO = 3;
   var VS_PEER_URLS = ['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
   var VS_PREFIX = 'idiomchain-v1-';
   var VS_SAVE_KEY = 'idiomChain.pvp.v1';
@@ -2202,7 +2211,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     return Math.max(0, V.turnEnd - Date.now());
   }
   function vsSnapshot() {
-    return { n: V.n, grid: V.grid, own: V.own, played: V.played, score: V.score, first: V.first, turn: V.drop ? vsOther(V.turn) : V.turn, passes: V.passes,
+    return { n: V.n, grid: V.grid, own: V.own, played: V.played, score: V.score, first: V.first, turn: V.drop ? vsOther(V.turn) : V.turn, passes: V.passes, skips: V.skips,
       moves: V.moves, seq: V.seq, log: V.log, limit: V.limit, grace: V.grace, remain: vsRemain() };
   }
   /** 套用整份盤面。swap 為 true 時把「你／對手」互換（房主的視角換成對手的視角）。 */
@@ -2212,7 +2221,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     V.epoch++;
     V.grid = s.grid; V.own = s.own.map(function (r) { return r.map(fo); }); V.played = s.played;
     V.score = swap ? { you: s.score.ai, ai: s.score.you } : { you: s.score.you, ai: s.score.ai };
-    V.first = f(s.first); V.turn = f(s.turn); V.passes = s.passes; V.moves = s.moves; V.seq = s.seq;
+    V.first = f(s.first); V.turn = f(s.turn); V.passes = s.passes; V.skips = s.skips ? (swap ? { you: s.skips.ai, ai: s.skips.you } : { you: s.skips.you, ai: s.skips.ai }) : { you: 0, ai: 0 }; V.moves = s.moves; V.seq = s.seq;
     V.log = s.log.map(function (x) { return { who: f(x.who), w: x.w, m: x.m, gain: x.gain }; });
     V.limit = s.limit; V.grace = s.grace; V.pv = null; V.drop = null; V.lastKey = {}; V.inbox = []; V.waitRemote = false; V.busy = false;
     vsBeginTurn();
@@ -2393,7 +2402,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       for (var i = 0; i < list.length; i++) if (list[i].r === m.r && list[i].c === m.c && list[i].di === m.di) mv = list[i];
       if (!mv) { vsRequestSync(); return; }            // 對手送來的放法在我這邊不合法：以房主的盤面為準
       vsPlay(mv, 'ai');
-    } else vsSkip(true);
+    } else vsSkip(true, m.why === 'pass');
     if (m.h !== vsHash()) vsRequestSync();
   }
   function vsRequestSync() {
@@ -2531,6 +2540,8 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     saveData(); openVsIntro();
   };
   ACT.vsSend = vsSubmit;
+  ACT.vsPass = vsPassAsk;
+  ACT.vsDoPass = function () { closeModal(); if (V && !V.over && !V.busy && !V.pause && vsMine()) vsSkip(false, true); };
   ACT.vsUse = function (w) { if (!V) return; $('#vsInput').value = w; V.sug = null; vsSubmit(); };
   ACT.vsHint = vsHint;
   ACT.vsCancel = vsCancelPreview;
