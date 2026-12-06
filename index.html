@@ -1041,7 +1041,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       '<div class="stat"><b>' + D.solved + '</b><span>完成題數</span></div>' +
       '<div class="stat"><b>' + D.vs.w + ' 勝</b><span>AI 對戰勝場</span></div>' +
       '<div class="stat"><b>' + (D.vs.w + D.vs.l + D.vs.d ? Math.round(D.vs.w / (D.vs.w + D.vs.l + D.vs.d) * 100) : 0) + '%</b><span>對戰勝率</span></div></div>' +
-      (Object.keys(D.miss || {}).length ? '<div class="sect">題庫沒有的詞　' + Object.keys(D.miss).length + ' 條</div><p class="h-sub">對戰時輸入、但題庫沒收錄的詞。複製後貼給開發者，確認是正確成語就會補進去。</p><div class="m-btns"><button class="btn small" data-act="copyMiss">複製清單</button><button class="btn small" data-act="clearMiss">清除</button></div>' : '') +
+      (Object.keys(D.miss || {}).length || VS_REPORT_URL ? '<div class="sect">題庫沒有的詞　' + Object.keys(D.miss || {}).length + ' 條待處理</div><p class="h-sub">對戰時輸入、但題庫沒收錄的詞。' + (VS_REPORT_URL ? (D.set.report === false ? '目前已關閉自動回報，可複製清單貼給開發者。' : '賽後會匿名回報給開發者核對，確認是正確成語就會補進題庫；只傳詞語，不含個人資料。') : '複製後貼給開發者，確認是正確成語就會補進去。') + '</p><div class="m-btns">' + (Object.keys(D.miss || {}).length ? '<button class="btn small" data-act="copyMiss">複製清單</button>' : '') + (VS_REPORT_URL ? '<button class="btn small" data-act="toggleReport">' + (D.set.report === false ? '開啟自動回報' : '關閉自動回報') + '</button>' : '') + '</div>' : '') +
       '<div class="sect">成就　' + Object.keys(D.ach).length + ' / ' + ACHS.length + '</div>';
     ACHS.forEach(function (a) {
       var on = !!D.ach[a.id];
@@ -1056,7 +1056,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       (isStandalone() ? '' : '<button class="linkbtn" data-act="install">' + ic('download', 18) + ' 安裝</button>') + '</div>' +
       '<div class="set"><span>玩法說明</span><button class="linkbtn" data-act="help">查看</button></div>' +
       '<div class="set"><span>清除所有紀錄<small>無法復原</small></span><button class="linkbtn danger" data-act="reset">' + ic('trash', 18) + ' 清除</button></div>' +
-      '<p class="ver">成語接龍　版本 v12<br>題庫 ' + WORDS.length + ' 條成語</p>';
+      '<p class="ver">成語接龍　版本 v13<br>題庫 ' + WORDS.length + ' 條成語</p>';
     $('#v-me').innerHTML = h;
   }
 
@@ -1550,7 +1550,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       var t = Object.keys(D.miss || {}).join('\n');
       try { navigator.clipboard.writeText(t).then(function () { toast('已複製'); }, function () { toast(t.replace(/\n/g, '、')); }); } catch (e) { toast(t.replace(/\n/g, '、')); }
     },
-    clearMiss: function () { D.miss = {}; saveData(); renderMe(); },
+    toggleReport: function () { D.set.report = D.set.report === false; saveData(); renderMe(); },
     vsLeave: function () { closeModal(); vsLeaving(); if (G) G.over = true; leave(); },
     quit: function () { closeModal(); endRun(true); leave(); },
     next: function () { startGame('levels', { level: Math.min(G.level + 1, MAX_LEVEL) }); },
@@ -2028,6 +2028,26 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     vsStatus(msg, 'err'); sfx('bad'); vib([30, 40, 30]);
     var b = $('#vsBoard'); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad');
   }
+  /* ───── 未收錄成語的匿名回報 ─────
+   * 賽後把「題庫沒有、也沒有相近成語」的詞送到開發者的 Google 試算表（網址由 build.py 從 report_url.txt 帶入；沒設定就不回報）。
+   * 只送四個字的詞與次數，不含任何個人資料；玩家可在「我的」頁面關閉。 */
+  var VS_REPORT_URL = '';
+  var vsReporting = false;
+  function vsReport() {
+    if (!VS_REPORT_URL || vsReporting || (D.set && D.set.report === false) || !navigator.onLine || !window.fetch) return;
+    D.miss = D.miss || {}; D.missSent = D.missSent || {};
+    var words = Object.keys(D.miss).filter(function (w) { return !D.missSent[w]; }).slice(0, 40);
+    if (!words.length) return;
+    vsReporting = true;
+    var body = JSON.stringify({ v: 'v13', words: words.map(function (w) { return { w: w, n: D.miss[w] }; }) });
+    fetch(VS_REPORT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body }).then(function () {
+      words.forEach(function (w) { D.missSent[w] = 1; delete D.miss[w]; });
+      saveData(); vsReporting = false;
+    }, function () { vsReporting = false; });
+  }
+  window.addEventListener('online', function () { setTimeout(vsReport, 1500); });
+  setTimeout(vsReport, 6000);
+
   /** 找出與輸入只差一個字（或相鄰兩字顛倒）的題庫成語，當作「你是不是要輸入」的候選 */
   function vsSimilar(w) {
     var out = [];
@@ -2055,7 +2075,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     var ks = Object.keys(D.miss);
     if (ks.length > 300) delete D.miss[ks[0]];
     saveData();
-    vsBadFlash('題庫裡沒有「' + w + '」（請用繁體字）。若它是正確的成語，已記下，之後會補進去');
+    vsBadFlash('題庫裡沒有「' + w + '」（請用繁體字）。若它是正確的成語，已記下' + (VS_REPORT_URL ? '，賽後會匿名回報給開發者核對' : '，之後會補進去'));
   }
   function vsSubmit() {
     if (!V || V.over) return;
@@ -2132,6 +2152,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     if (V.mode !== 'local') { D.vs.best = Math.max(D.vs.best || 0, y); D.score += Math.max(0, y); }
     saveData(); checkAch();
     if (V.mode === 'online') { vsClearSave(); vsNetShutdown(1500); }
+    setTimeout(vsReport, 800);
     vsPaintAll();
     var whyMap = { stuck: '雙方都已無棋可走', timeout: '連續超時，依分數結算', pass: '連續跳過，依分數結算', oppresign: '對手放棄了', 'dc-win': '對手連線中斷逾時，判你獲勝', 'dc-lose': '你的連線中斷逾時，判對手獲勝' };
     whyMap.resign = V.mode === 'local' ? nm[V.turn] + '選擇放棄' : '你選擇放棄';

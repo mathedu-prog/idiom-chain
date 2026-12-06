@@ -6,7 +6,7 @@
    · 靜態資源：先回快取，同時在背景更新（stale-while-revalidate）。
    · activate 時清除所有舊版本快取。
    ═══════════════════════════════════════════════════════════════ */
-const VERSION = 'v11';
+const VERSION = 'v13';
 const CACHE = 'idiom-chain-' + VERSION;
 
 // 預先快取的核心檔案（相對路徑，部署在子目錄 /<repo>/ 也能運作）
