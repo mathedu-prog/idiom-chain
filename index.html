@@ -580,6 +580,17 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
   function dateLabel() { var d = new Date(); return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; }
 
   var toastTimer;
+  /* 開啟 LINE 分享：行動裝置會跳到 LINE 選好友，桌機開網頁版；失敗則複製連結 */
+  function shareToLine(text, url) {
+    var link = 'https://line.me/R/msg/text/?' + encodeURIComponent(text + '\n' + url);
+    try {
+      var a = document.createElement('a');
+      a.href = link; a.target = '_blank'; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    } catch (e) {
+      try { navigator.clipboard.writeText(text + '\n' + url).then(function () { toast('連結已複製，請貼到 LINE'); }); } catch (e2) { toast(url); }
+    }
+  }
   function toast(msg) {
     var t = $('#toast');
     if (!t) return;
@@ -1054,9 +1065,10 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       [['night', '月夜'], ['day', '日間'], ['auto', '跟隨系統']].map(function (x) { return '<button data-act="setTheme" data-arg="' + x[0] + '" aria-pressed="' + (themeSet === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="set"><span>安裝 APP<small>' + (isStandalone() ? '已以獨立 APP 開啟' : '加到主畫面，離線也能玩') + '</small></span>' +
       (isStandalone() ? '' : '<button class="linkbtn" data-act="install">' + ic('download', 18) + ' 安裝</button>') + '</div>' +
+      '<div class="set"><span>分享給朋友<small>用 LINE 傳連結邀請朋友一起玩</small></span><button class="linkbtn" data-act="shareLine">' + ic('send', 18) + ' 分享到 LINE</button></div>' +
       '<div class="set"><span>玩法說明</span><button class="linkbtn" data-act="help">查看</button></div>' +
       '<div class="set"><span>清除所有紀錄<small>無法復原</small></span><button class="linkbtn danger" data-act="reset">' + ic('trash', 18) + ' 清除</button></div>' +
-      '<p class="ver">成語接龍　版本 v13<br>題庫 ' + WORDS.length + ' 條成語</p>';
+      '<p class="ver">成語接龍　版本 v15<br>題庫 ' + WORDS.length + ' 條成語</p>';
     $('#v-me').innerHTML = h;
   }
 
@@ -1550,6 +1562,8 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       var t = Object.keys(D.miss || {}).join('\n');
       try { navigator.clipboard.writeText(t).then(function () { toast('已複製'); }, function () { toast(t.replace(/\n/g, '、')); }); } catch (e) { toast(t.replace(/\n/g, '、')); }
     },
+    /* 分享到 LINE：開啟 LINE 的選擇好友畫面（桌機會開網頁版） */
+    shareLine: function () { shareToLine('來玩「成語接龍」！5,000 多條成語，還能和 AI 或朋友在棋盤上對戰。', location.origin + location.pathname); },
     toggleReport: function () { D.set.report = D.set.report === false; saveData(); renderMe(); },
     vsLeave: function () { closeModal(); vsLeaving(); if (G) G.over = true; leave(); },
     quit: function () { closeModal(); endRun(true); leave(); },
@@ -2039,7 +2053,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     var words = Object.keys(D.miss).filter(function (w) { return !D.missSent[w]; }).slice(0, 40);
     if (!words.length) return;
     vsReporting = true;
-    var body = JSON.stringify({ v: 'v13', words: words.map(function (w) { return { w: w, n: D.miss[w] }; }) });
+    var body = JSON.stringify({ v: 'v15', words: words.map(function (w) { return { w: w, n: D.miss[w] }; }) });
     fetch(VS_REPORT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body }).then(function () {
       words.forEach(function (w) { D.missSent[w] = 1; delete D.miss[w]; });
       saveData(); vsReporting = false;
@@ -2273,7 +2287,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       openModal('<h2 class="m-title">建立房間</h2><p class="m-sub" id="vsLobbySt">連線中…</p>' +
         '<div class="lobbycode" id="vsLobbyCode" aria-live="polite">····</div>' +
         '<p class="m-sub">請對方在「成語對戰 → 線上連線」輸入房間碼，或直接分享連結。保持此畫面開著，對方加入後會自動開始。</p>' +
-        '<div class="m-btns"><button class="btn" data-act="vsShare">' + ic('share', 20) + '分享連結</button><button class="btn small" data-act="vsLobbyCancel">取消</button></div>', false);
+        '<div class="m-btns"><button class="btn" data-act="vsShare">' + ic('share', 20) + '分享連結</button><button class="btn" data-act="vsLine">' + ic('send', 20) + '分享到 LINE</button><button class="btn small" data-act="vsLobbyCancel">取消</button></div>', false);
     } else {
       openModal('<h2 class="m-title">加入房間</h2><p class="m-sub" id="vsLobbySt">正在連線到房間 ' + esc(n.code) + '…</p>' +
         '<div class="m-btns"><button class="btn small" data-act="vsLobbyCancel">取消</button></div>', false);
@@ -2550,6 +2564,10 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     var url = location.origin + location.pathname + '?room=' + NET.code, text = '來跟我玩成語接龍對戰！房間碼 ' + NET.code;
     if (navigator.share) { navigator.share({ title: '成語對戰', text: text, url: url }).catch(function () { /* 使用者取消 */ }); return; }
     try { navigator.clipboard.writeText(text + '\n' + url).then(function () { toast('連結已複製'); }, function () { toast('房間碼：' + NET.code); }); } catch (e) { toast('房間碼：' + NET.code); }
+  };
+  ACT.vsLine = function () {
+    if (!NET || !NET.code) return;
+    shareToLine('來跟我玩成語接龍對戰！房間碼 ' + NET.code + '（點連結自動加入，建議用手機瀏覽器開啟）', location.origin + location.pathname + '?room=' + NET.code);
   };
   ACT.vsClaim = function () {
     var p = V && V.pause;
