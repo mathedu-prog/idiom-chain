@@ -389,15 +389,15 @@ body[data-view="vs"] .moon{opacity:.14}
 .pill2.you .sc{color:var(--sakura)} .pill2.ai .sc{color:#7FA6D6}
 :root[data-theme="day"] .pill2.you .sc{color:var(--sakura-deep)} :root[data-theme="day"] .pill2.ai .sc{color:#2F5D8C}
 .pill2.on{border-color:var(--gold);box-shadow:0 0 0 3px rgba(221,182,110,.2),0 0 18px rgba(221,182,110,.3)}
-.vsarea{flex:1;min-height:0;display:grid;place-items:center;padding:4px 12px}
-.vsboard{--vn:7;--vsize:300px;width:var(--vsize);height:var(--vsize);display:grid;grid-template-columns:repeat(var(--vn),1fr);grid-template-rows:repeat(var(--vn),1fr);gap:4px;padding:7px;border-radius:18px;
+.vsarea{flex:1;min-height:0;display:flex;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 12px}
+.vsboard{--vrn:7;--vcn:7;--vcell:40px;--vgap:4px;flex:none;margin:auto;display:grid;grid-template-columns:repeat(var(--vcn),var(--vcell));grid-template-rows:repeat(var(--vrn),var(--vcell));gap:var(--vgap);padding:7px;border-radius:18px;
   background:linear-gradient(160deg,rgba(221,182,110,.16),rgba(242,169,189,.08));border:1.5px solid var(--gold-line);box-shadow:0 20px 40px -24px rgba(0,0,0,.8)}
 .vsboard.bad{border-color:#D9455F;animation:shake .5s}
 .vc{position:relative;display:grid;place-items:center;border-radius:8px;border:1.5px solid var(--surface-line);background:var(--empty);
-  font-family:var(--serif);font-weight:700;font-size:calc(var(--vsize) / var(--vn) * .6);line-height:1;color:var(--ink);user-select:none;-webkit-user-select:none}
+  font-family:var(--serif);font-weight:700;font-size:calc(var(--vcell) * .6);line-height:1;color:var(--ink);user-select:none;-webkit-user-select:none}
 .vc .ch{display:block;line-height:1}
 .vc .dm{position:absolute;top:1px;left:2px;color:var(--sakura-deep);line-height:0;pointer-events:none}
-.vc .dm svg{width:calc(var(--vsize) / var(--vn) * .3);height:calc(var(--vsize) / var(--vn) * .3)}
+.vc .dm svg{width:calc(var(--vcell) * .3);height:calc(var(--vcell) * .3)}
 .vc.fl{background:var(--card);border-color:var(--gold);box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
 .vc.you{color:var(--sakura-deep)} .vc.ai{color:#2F5D8C}
 .vc.anc{color:#8A5A12;background:#FBF1D6;border:2px solid var(--gold-deep)}
@@ -460,6 +460,17 @@ body[data-view="vs"] .moon{opacity:.14}
 @media (prefers-reduced-motion:reduce){.vsnet .ico{animation:none}}
 
 .btn:has(svg){display:inline-flex;align-items:center;justify-content:center;gap:10px}
+
+/* 對戰棋盤選擇：分組、可換行 */
+.set.stack{flex-direction:column;align-items:stretch;gap:8px}
+.set.stack>span{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.set.stack>span small{display:inline;font-size:13px}
+.bdrow{display:flex;flex-direction:column;gap:4px}
+.bdrow em{font:600 13px var(--kai);font-style:normal;color:var(--mute);letter-spacing:.04em}
+.bdrow em i{font-style:normal;font-weight:400;margin-left:6px;opacity:.8}
+.seg.wrap{flex-wrap:wrap;gap:6px;border:0;border-radius:0;overflow:visible}
+.seg.wrap button{border:1.5px solid var(--gold-line);border-radius:999px;min-width:64px;padding:0 12px}
+.ll.hint{white-space:normal;text-align:center;font-size:13px;line-height:1.4}
 
 </style>
 </head>
@@ -1068,7 +1079,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       '<div class="set"><span>分享給朋友<small>用 LINE 傳連結邀請朋友一起玩</small></span><button class="linkbtn" data-act="shareLine">' + ic('send', 18) + ' 分享到 LINE</button></div>' +
       '<div class="set"><span>玩法說明</span><button class="linkbtn" data-act="help">查看</button></div>' +
       '<div class="set"><span>清除所有紀錄<small>無法復原</small></span><button class="linkbtn danger" data-act="reset">' + ic('trash', 18) + ' 清除</button></div>' +
-      '<p class="ver">成語接龍　版本 v15<br>題庫 ' + WORDS.length + ' 條成語</p>';
+      '<p class="ver">成語接龍　版本 v17<br>題庫 ' + WORDS.length + ' 條成語</p>';
     $('#v-me').innerHTML = h;
   }
 
@@ -1646,7 +1657,19 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
   function isCJK(ch) { return /[一-鿿]/.test(ch); }
 
   /* ───── 棋盤引擎（純函式） ───── */
-  function vsNewGrid(n) { var g = []; for (var r = 0; r < n; r++) { g.push([]); for (var c = 0; c < n; c++) g[r].push(''); } return g; }
+  /* 棋盤規格：id 為 '7'（正方形）或 '寬x高'（長方形）。w = 行數（橫向格數），h = 列數（直向格數） */
+  var VS_SQUARES = [7, 9, 11, 13, 15, 19];
+  var VS_WIDE = ['9x5', '11x7', '15x9'];
+  var VS_TALL = ['5x9', '7x11', '9x15'];
+  function vsBoard(id) {
+    id = String(id);
+    var m = /^(\d+)x(\d+)$/.exec(id), w, h;
+    if (m) { w = +m[1]; h = +m[2]; } else { w = h = +id; }
+    var ok = (m ? (VS_WIDE.indexOf(id) >= 0 || VS_TALL.indexOf(id) >= 0) : VS_SQUARES.indexOf(w) >= 0);
+    if (!ok) { w = h = 7; id = '7'; }
+    return { id: id, w: w, h: h, name: w + '×' + h };
+  }
+  function vsNewGrid(R, C) { C = C || R; var g = []; for (var r = 0; r < R; r++) { g.push([]); for (var c = 0; c < C; c++) g[r].push(''); } return g; }
   function vsClone(g) { return g.map(function (row) { return row.slice(); }); }
   function vsScore(mv) { return mv.nw * VS_PTS_NEW + Math.max(0, mv.ov - 1) * VS_PTS_LINK; }
   function vsApplyToGrid(grid, mv) { mv.cells.forEach(function (k) { if (k[3]) grid[k[0]][k[1]] = k[2]; }); }
@@ -1658,9 +1681,9 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
    *       再向四個方向延伸，檢查是否在邊界內、是否與已有字衝突、是否至少有一個新格。
    */
   function vsMoves(grid, n, played, onlyWi, maxDiff) {
-    var out = [], seen = {};
-    for (var r = 0; r < n; r++) {
-      for (var c = 0; c < n; c++) {
+    var out = [], seen = {}, R = grid.length, C = grid[0].length;   // 尺寸取自 grid（參數 n 僅為相容舊呼叫）
+    for (var r = 0; r < R; r++) {
+      for (var c = 0; c < C; c++) {
         var ch = grid[r][c];
         if (!ch) continue;
         var occ = BYCHAR[ch];
@@ -1673,7 +1696,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
           for (var di = 0; di < VS_DIRS.length; di++) {
             var d = VS_DIRS[di], r0 = r - d.dr * pos, c0 = c - d.dc * pos;
             var r1 = r0 + 3 * d.dr, c1 = c0 + 3 * d.dc;
-            if (r0 < 0 || c0 < 0 || r1 < 0 || c1 < 0 || r0 >= n || c0 >= n || r1 >= n || c1 >= n) continue;   // 超出邊界
+            if (r0 < 0 || c0 < 0 || r1 < 0 || c1 < 0 || r0 >= R || c0 >= C || r1 >= R || c1 >= C) continue;   // 超出邊界
             var key = wi + '|' + r0 + '|' + c0 + '|' + di;
             if (seen[key]) continue;
             seen[key] = 1;
@@ -1694,9 +1717,9 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
 
   /** 玩家輸入的成語放不進去時，說明原因（noanchor／oob／conflict／full）。 */
   function vsDiagnose(grid, n, wi) {
-    var w = WORDS[wi].w, any = false, oob = false, conflict = false;
-    for (var r = 0; r < n; r++) {
-      for (var c = 0; c < n; c++) {
+    var w = WORDS[wi].w, any = false, oob = false, conflict = false, R = grid.length, C = grid[0].length;
+    for (var r = 0; r < R; r++) {
+      for (var c = 0; c < C; c++) {
         var ch = grid[r][c];
         if (!ch) continue;
         for (var p = 0; p < 4; p++) {
@@ -1704,7 +1727,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
           any = true;
           for (var di = 0; di < VS_DIRS.length; di++) {
             var d = VS_DIRS[di], r0 = r - d.dr * p, c0 = c - d.dc * p, r1 = r0 + 3 * d.dr, c1 = c0 + 3 * d.dc;
-            if (r0 < 0 || c0 < 0 || r1 < 0 || c1 < 0 || r0 >= n || c0 >= n || r1 >= n || c1 >= n) { oob = true; continue; }
+            if (r0 < 0 || c0 < 0 || r1 < 0 || c1 < 0 || r0 >= R || c0 >= C || r1 >= R || c1 >= C) { oob = true; continue; }
             for (var k = 0; k < 4; k++) {
               var g = grid[r0 + d.dr * k][c0 + d.dc * k];
               if (g && g !== w.charAt(k)) { conflict = true; break; }
@@ -1718,9 +1741,10 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
 
   /** 開局錨字：中央列的左、右各一個字（取自兩條不同的成語），並確保雙方開局都有棋可下。 */
   // k = 錨字數：2（中央列左右各一）或 1（正中央一個）
-  function vsMakeAnchors(n, k) {
-    k = k === 1 ? 1 : 2;
-    var mid = Math.floor(n / 2), cols = k === 1 ? [mid] : [mid - 2, mid + 2];
+  // n = 列數（高），C = 行數（寬，預設與 n 相同）；寬度不足 7 時兩個錨字改為間隔 1 格
+  function vsMakeAnchors(n, k, C) {
+    k = k === 1 ? 1 : 2; C = C || n;
+    var mid = Math.floor(n / 2), midc = Math.floor(C / 2), off = C >= 7 ? 2 : 1, cols = k === 1 ? [midc] : [midc - off, midc + off];
     var pool = WORDS.filter(function (o) { return o.d <= 2; });
     for (var t = 0; t < 200; t++) {
       var a = pool[Math.floor(Math.random() * pool.length)], b = pool[Math.floor(Math.random() * pool.length)];
@@ -1729,11 +1753,11 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       // 單一錨字要求更常見的字，避免開局無棋可走
       if ((BYCHAR[ca] || []).length < (k === 1 ? 14 : 8)) continue;
       if (k === 2 && (ca === cb || (BYCHAR[cb] || []).length < 8)) continue;
-      var g = vsNewGrid(n);
+      var g = vsNewGrid(n, C);
       g[mid][cols[0]] = ca; if (k === 2) g[mid][cols[1]] = cb;
       if (vsMoves(g, n, {}, null, 1).length >= (k === 1 ? 5 : 3) && vsMoves(g, n, {}, null, 0).length >= (k === 1 ? 10 : 6)) return { grid: g, r: mid, c: cols };
     }
-    var g2 = vsNewGrid(n); g2[mid][cols[0]] = '心'; if (k === 2) g2[mid][cols[1]] = '人';   // 保底：極常見的字
+    var g2 = vsNewGrid(n, C); g2[mid][cols[0]] = '心'; if (k === 2) g2[mid][cols[1]] = '人';   // 保底：極常見的字
     return { grid: g2, r: mid, c: cols };
   }
 
@@ -1749,7 +1773,9 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     scored.sort(function (a, b) { return b.s - a.s; });
     if (L.pick === 'random') return scored[Math.floor(Math.random() * scored.length)].m;
     if (L.pick === 'good') return scored[Math.floor(Math.random() * Math.max(1, Math.ceil(scored.length * 0.4)))].m;
-    var cand = scored.slice(0, 24), best = null;
+    // 棋盤上的字越多，每個候選的往後評估越慢；大棋盤自動減少候選數，維持手機上不卡頓
+    var filled = 0; st.grid.forEach(function (row) { row.forEach(function (ch) { if (ch) filled++; }); });
+    var cand = scored.slice(0, Math.max(8, Math.min(24, Math.floor(1500 / Math.max(1, filled))))), best = null;
     cand.forEach(function (x) {
       var g2 = vsClone(st.grid); vsApplyToGrid(g2, x.m);
       var pl = Object.assign({}, st.played); pl[WORDS[x.m.wi].w] = 1;
@@ -1762,11 +1788,12 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
   }
 
   /** 供測試：AI 對 AI 的完整模擬；每一手都用獨立程式碼驗證規則。 */
-  function vsSimulate(lvA, lvB, n, aFirst, k) {
-    var an = vsMakeAnchors(n, k), st = { grid: an.grid, n: n, played: {} };
+  function vsSimulate(lvA, lvB, n, aFirst, k, C, cap) {
+    C = C || n; cap = cap || 200;
+    var an = vsMakeAnchors(n, k, C), st = { grid: an.grid, n: n, played: {} };
     var lv = [lvA, lvB], sc = [0, 0], turn = aFirst ? 0 : 1, passes = 0, moves = 0, bad = [];
     var initial = vsClone(st.grid);
-    while (passes < 2 && moves < 200) {
+    while (passes < 2 && moves < cap) {
       var ms = vsMoves(st.grid, n, st.played, null, VS_LEVELS[lv[turn] - 1].maxDiff);
       if (!ms.length) { passes++; turn = 1 - turn; continue; }
       var mv = vsChoose(st, ms, lv[turn]);
@@ -1775,7 +1802,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       if (st.played[w]) bad.push('重複成語 ' + w);
       for (var k = 0; k < 4; k++) {
         var rr = mv.r + d.dr * k, cc = mv.c + d.dc * k;
-        if (rr < 0 || cc < 0 || rr >= n || cc >= n) { bad.push('超出邊界 ' + w); break; }
+        if (rr < 0 || cc < 0 || rr >= n || cc >= C) { bad.push('超出邊界 ' + w); break; }
         var g = st.grid[rr][cc];
         if (!g) newc++; else if (g === w.charAt(k)) ovc++; else bad.push('衝突 ' + w);
       }
@@ -1783,17 +1810,17 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       if (ovc < 1) bad.push('沒有納入錨字 ' + w);
       vsApplyToGrid(st.grid, mv); st.played[w] = 1; sc[turn] += vsScore(mv); moves++; passes = 0; turn = 1 - turn;
     }
-    return { a: sc[0], b: sc[1], moves: moves, bad: bad, filled: st.grid.reduce(function (s, r) { return s + r.filter(Boolean).length; }, 0), cells: n * n };
+    return { a: sc[0], b: sc[1], moves: moves, bad: bad, filled: st.grid.reduce(function (s, r) { return s + r.filter(Boolean).length; }, 0), cells: n * C };
   }
 
   /* ───── 設定 ───── */
   function vsSet() {
     var s = D.vs.set || {};
-    return { mode: (s.mode === 'local' || s.mode === 'online') ? s.mode : 'ai', level: s.level || 1, size: s.size || 7, anchors: s.anchors === 1 ? 1 : 2,
+    return { mode: (s.mode === 'local' || s.mode === 'online') ? s.mode : 'ai', level: s.level || 1, size: vsBoard(s.size == null ? 7 : s.size).id, anchors: s.anchors === 1 ? 1 : 2,
       first: s.first || 'you', limit: s.limit == null ? 0 : s.limit, plimit: s.plimit || 60, grace: s.grace || 3 };
   }
-  function seg(key, cur, opts) {
-    return '<div class="seg">' + opts.map(function (o) {
+  function seg(key, cur, opts, cls) {
+    return '<div class="seg' + (cls ? ' ' + cls : '') + '">' + opts.map(function (o) {
       return '<button data-act="vsOpt" data-arg="' + key + ':' + o[0] + '" aria-pressed="' + (String(cur) === String(o[0])) + '">' + o[1] + '</button>';
     }).join('') + '</div>';
   }
@@ -1820,7 +1847,12 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
       '<li>成語必須納入棋盤上已有的字（不限字首），且不能超出邊界。</li>' +
       '<li>每個新格 +10 分，多借用一個已有的字 +5 分。想不出來可「跳過」；連續跳過兩次、或雙方都無棋可走時，依分數結算，分高者勝。</li></ol>';
     if (ai) h += '<div class="set"><span>AI 強度</span>' + seg('level', s.level, [[1, '初學'], [2, '熟練'], [3, '高手']]) + '</div>';
-    h += '<div class="set"><span>棋盤</span>' + seg('size', s.size, [[7, '7×7'], [9, '9×9']]) + '</div>' +
+    var bd = vsBoard(s.size), sq = VS_SQUARES.map(function (x) { return [x, x + '×' + x]; }),
+        wd = VS_WIDE.map(function (x) { return [x, vsBoard(x).name]; }), tl = VS_TALL.map(function (x) { return [x, vsBoard(x).name]; });
+    h += '<div class="set stack"><span>棋盤　' + bd.name + (Math.max(bd.w, bd.h) >= 13 ? '<small>大棋盤可用手指滑動檢視</small>' : '') + '</span>' +
+      '<div class="bdrow"><em>正方形</em>' + seg('size', s.size, sq, 'wrap') + '</div>' +
+      '<div class="bdrow"><em>橫長方形<i>寬×高</i></em>' + seg('size', s.size, wd, 'wrap') + '</div>' +
+      '<div class="bdrow"><em>直長方形<i>寬×高</i></em>' + seg('size', s.size, tl, 'wrap') + '</div></div>' +
       '<div class="set"><span>錨字</span>' + seg('anchors', s.anchors, [[2, '2 個'], [1, '1 個']]) + '</div>' +
       '<div class="set"><span>先手</span>' + seg('first', s.first, ai ? [['you', '我先'], ['ai', 'AI 先']] : (lo ? [['you', '甲先'], ['ai', '乙先']] : [['you', '我先'], ['ai', '對手先']])) + '</div>';
     if (ai) h += '<div class="set"><span>回合限時</span>' + seg('limit', s.limit, [[0, '不限'], [60, '60 秒'], [90, '90 秒']]) + '</div>';
@@ -1841,11 +1873,11 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
   function buildVsBoard() {
     var b = $('#vsBoard');
     b.innerHTML = '';
-    b.style.setProperty('--vn', V.n);
+    b.style.setProperty('--vrn', V.R); b.style.setProperty('--vcn', V.C);
     V.el = [];
-    for (var r = 0; r < V.n; r++) {
+    for (var r = 0; r < V.R; r++) {
       var row = [];
-      for (var c = 0; c < V.n; c++) {
+      for (var c = 0; c < V.C; c++) {
         var d = mk('div', 'vc');
         d.setAttribute('role', 'gridcell');
         d.innerHTML = '<span class="ch"></span><span class="dm"></span>';
@@ -1857,8 +1889,8 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
   function vsPaintBoard() {
     var pv = V.pv ? V.pv.list[V.pv.i] : null, ghost = {};
     if (pv) pv.cells.forEach(function (k, idx) { ghost[k[0] + ',' + k[1]] = { ch: k[2], isNew: k[3], first: idx === 0 }; });
-    for (var r = 0; r < V.n; r++) {
-      for (var c = 0; c < V.n; c++) {
+    for (var r = 0; r < V.R; r++) {
+      for (var c = 0; c < V.C; c++) {
         var key = r + ',' + c, el = V.el[r][c], g = V.grid[r][c], gh = ghost[key], own = V.own[r][c];
         var show = gh && gh.isNew ? gh.ch : g;
         el.firstChild.textContent = show;
@@ -1868,6 +1900,13 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
         el.lastChild.innerHTML = gh && gh.first ? ic(VS_DIRS[pv.di].icon, 16) : '';
         el.setAttribute('aria-label', '第 ' + (r + 1) + ' 列第 ' + (c + 1) + ' 行' + (show ? '，「' + show + '」' : '，空格'));
       }
+    }
+    // 大棋盤：預覽或對手落子時，自動把相關格子捲進畫面
+    var rk = pv ? 'p' + pv.wi + '|' + pv.r + '|' + pv.c + '|' + pv.di : 'l' + Object.keys(V.lastKey || {}).join(';');
+    if (V.revKey !== rk) {
+      V.revKey = rk;
+      var ks = pv ? pv.cells.map(function (k) { return k[0] + ',' + k[1]; }) : Object.keys(V.lastKey || {});
+      if (ks.length) setTimeout(function () { if (V) vsReveal(ks); }, 30);
     }
   }
   function vsPaintScore() {
@@ -1908,11 +1947,33 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     }
   }
   function vsPaintAll() { vsPaintBoard(); vsPaintScore(); vsPaintLast(); vsPaintRow(); }
+  /* 依可用空間算出格子大小；太小時固定最小格，棋盤改為可捲動（大棋盤） */
+  var VS_CELL_MIN = 32, VS_CELL_MAX = 64;
   function vsFit() {
     var a = $('#vsArea');
     if (!a || !V) return;
-    var s = Math.floor(Math.min(a.clientWidth - 8, a.clientHeight - 8, 480));
-    if (s > 120) $('#vsBoard').style.setProperty('--vsize', s + 'px');
+    var R = V.R, C = V.C, gap = Math.max(R, C) > 11 ? 2 : 4, pad = 7 * 2 + 3;
+    var aw = a.clientWidth - 24 - pad, ah = a.clientHeight - 8 - pad;
+    if (aw < 60 || ah < 60) return;
+    var cell = Math.floor(Math.min((aw - (C - 1) * gap) / C, (ah - (R - 1) * gap) / R, VS_CELL_MAX));
+    cell = Math.max(cell, VS_CELL_MIN);
+    var b = $('#vsBoard');
+    b.style.setProperty('--vcell', cell + 'px'); b.style.setProperty('--vgap', gap + 'px');
+    if (!V.centered) { V.centered = true; a.scrollLeft = Math.max(0, (a.scrollWidth - a.clientWidth) / 2); a.scrollTop = Math.max(0, (a.scrollHeight - a.clientHeight) / 2); }
+  }
+  /** 大棋盤：把指定的格子捲到可視範圍中央（只在內容超出時才動作）。 */
+  function vsReveal(keys) {
+    var a = $('#vsArea');
+    if (!a || !V || !keys.length) return;
+    if (a.scrollWidth <= a.clientWidth + 1 && a.scrollHeight <= a.clientHeight + 1) return;
+    var l = 1e9, t = 1e9, rr = -1e9, bb = -1e9;
+    keys.forEach(function (k) {
+      var p = k.split(','), el = V.el[+p[0]] && V.el[+p[0]][+p[1]]; if (!el) return;
+      var q = el.getBoundingClientRect(); l = Math.min(l, q.left); t = Math.min(t, q.top); rr = Math.max(rr, q.right); bb = Math.max(bb, q.bottom);
+    });
+    if (l > rr) return;
+    var ar = a.getBoundingClientRect(), dx = (l + rr) / 2 - (ar.left + ar.right) / 2, dy = (t + bb) / 2 - (ar.top + ar.bottom) / 2;
+    try { a.scrollTo({ left: a.scrollLeft + dx, top: a.scrollTop + dy, behavior: 'smooth' }); } catch (e) { a.scrollLeft += dx; a.scrollTop += dy; }
   }
   function vsSyncViewport() {
     var vv = window.visualViewport, root = document.documentElement;
@@ -1924,9 +1985,9 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
   /* ───── 流程：開局、回合、落子 ───── */
   /** 依設定建立一局的狀態。c：{mode,n,grid,r,cols,first,limit,level,grace}；own 預設只標出錨字。 */
   function vsMakeV(c) {
-    var own = vsNewGrid(c.n);
+    var R = c.grid.length, C = c.grid[0].length, own = vsNewGrid(R, C);
     (c.cols || []).forEach(function (cc) { own[c.r][cc] = 'anc'; });
-    return { mode: c.mode, n: c.n, grid: c.grid, own: own, played: {}, score: { you: 0, ai: 0 }, first: c.first, turn: c.first, level: c.level || 1,
+    return { mode: c.mode, n: R, R: R, C: C, grid: c.grid, own: own, played: {}, score: { you: 0, ai: 0 }, first: c.first, turn: c.first, level: c.level || 1,
       limit: c.limit || 0, grace: c.grace || 3, turnEnd: 0, busy: false, over: false, passes: 0, skips: { you: 0, ai: 0 }, hints: VS_MAX_HINTS, moves: 0, seq: 0, epoch: 0,
       log: [], lastKey: {}, drop: null, pv: null, fresh: { you: 0, ai: 0 }, pause: null, inbox: [], waitRemote: false };
   }
@@ -1946,8 +2007,8 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     if (cfg) c = cfg;                                                   // 線上：由房主決定的設定
     else {
       if (set.mode === 'online') { toast('請先建立或加入房間'); return; }
-      var an = vsMakeAnchors(set.size, set.anchors);
-      c = { mode: set.mode, n: set.size, grid: an.grid, r: an.r, cols: an.c, first: set.first, level: set.level, limit: set.mode === 'ai' ? set.limit : set.plimit };
+      var bd = vsBoard(set.size), an = vsMakeAnchors(bd.h, set.anchors, bd.w);
+      c = { mode: set.mode, n: bd.h, grid: an.grid, r: an.r, cols: an.c, first: set.first, level: set.level, limit: set.mode === 'ai' ? set.limit : set.plimit };
     }
     V = vsMakeV(c);
     vsEnter();
@@ -2053,7 +2114,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     var words = Object.keys(D.miss).filter(function (w) { return !D.missSent[w]; }).slice(0, 40);
     if (!words.length) return;
     vsReporting = true;
-    var body = JSON.stringify({ v: 'v15', words: words.map(function (w) { return { w: w, n: D.miss[w] }; }) });
+    var body = JSON.stringify({ v: 'v17', words: words.map(function (w) { return { w: w, n: D.miss[w] }; }) });
     fetch(VS_REPORT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body }).then(function () {
       words.forEach(function (w) { D.missSent[w] = 1; delete D.miss[w]; });
       saveData(); vsReporting = false;
@@ -2188,7 +2249,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
   /* ═════ 真人對戰：連線層（PeerJS，點對點） ═════
    * 房主建立房間（房間碼 4 位數），對手輸入房間碼加入。雙方各自用同一套規則驗證每一手，
    * 每一手都帶序號與盤面雜湊；不一致時以房主的盤面為準重新同步。 */
-  var VS_PROTO = 3;
+  var VS_PROTO = 4;   // 4：支援長方形棋盤與 13／15／19 大棋盤
   var VS_PEER_URLS = ['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
   var VS_PREFIX = 'idiomchain-v1-';
   var VS_SAVE_KEY = 'idiomChain.pvp.v1';
@@ -2338,8 +2399,8 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
     if (n.state === 'lobby') {
       if (n.conn && n.conn.open && n.conn !== c) { reject('full'); return; }
       n.conn = c; n.token = randToken(); n.lastRx = Date.now();
-      var set = n.set, an = vsMakeAnchors(set.size, set.anchors);
-      var cfg = { n: set.size, grid: an.grid, r: an.r, cols: an.c, first: set.first === 'you' ? 'host' : 'guest', limit: set.plimit, grace: set.grace };
+      var set = n.set, bd = vsBoard(set.size), an = vsMakeAnchors(bd.h, set.anchors, bd.w);
+      var cfg = { n: bd.h, grid: an.grid, r: an.r, cols: an.c, first: set.first === 'you' ? 'host' : 'guest', limit: set.plimit, grace: set.grace };
       try { c.send({ t: 'start', cfg: cfg, token: n.token, nw: WORDS.length }); } catch (e) { /* 忽略 */ }
       n.state = 'play';
       startVs({ mode: 'online', n: cfg.n, grid: an.grid, r: cfg.r, cols: cfg.cols, first: cfg.first === 'host' ? 'you' : 'ai', limit: cfg.limit, grace: cfg.grace });
@@ -2575,7 +2636,7 @@ const IDIOMS = [["周而復始","繞完一圈又回到起點，不斷循環",2],
   };
   ACT.vsOpt = function (a) {
     var p = a.split(':'), s = D.vs.set || (D.vs.set = {});
-    s[p[0]] = (p[0] === 'first' || p[0] === 'mode') ? p[1] : Number(p[1]);
+    s[p[0]] = (p[0] === 'first' || p[0] === 'mode' || p[0] === 'size') ? p[1] : Number(p[1]);
     saveData(); openVsIntro();
   };
   ACT.vsSend = vsSubmit;
